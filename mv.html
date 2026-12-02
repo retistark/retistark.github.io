@@ -53,12 +53,13 @@ body.playing.idle #cover{display:block}
 <button id="btnSound">🔊 소리 켜기</button>
 <div id="bar">
   <button id="btnNext">다음 곡</button>
+  <button id="btnFull">⛶ 전체화면</button>
 </div>
 
 <script>
 {
 const $ = id => document.getElementById(id);
-const VER = '14'; // 고칠 때마다 1씩 올리기 (열려 있는 화면이 새 버전을 알아서 불러옴)
+const VER = '15'; // 고칠 때마다 1씩 올리기 (열려 있는 화면이 새 버전을 알아서 불러옴)
 const store = {
   get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } },
   set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} }
@@ -263,6 +264,30 @@ setInterval(checkUpdate, 5 * 60 * 1000);
 $('start').addEventListener('click', start);
 $('url').addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
 $('btnNext').addEventListener('click', next);
+
+// 전체화면: 영상만 전체화면이 되면 '다음 곡' 버튼이 가려지니까, 항상 페이지 전체를 전체화면으로
+const root = document.documentElement;
+function fsEl(){ return document.fullscreenElement || document.webkitFullscreenElement || null; }
+function enterFull(){
+  const f = root.requestFullscreen || root.webkitRequestFullscreen;
+  if (f) try{ const r = f.call(root); if (r && r.catch) r.catch(()=>{}); }catch(e){}
+}
+function exitFull(){
+  const f = document.exitFullscreen || document.webkitExitFullscreen;
+  if (f) try{ return f.call(document); }catch(e){}
+}
+$('btnFull').addEventListener('click', () => { if (fsEl()) exitFull(); else enterFull(); });
+function onFsChange(){
+  const el = fsEl();
+  $('btnFull').textContent = el ? '⛶ 전체화면 끄기' : '⛶ 전체화면';
+  // 영상(유튜브 화면)만 전체화면이 됐으면 → 페이지 전체 전체화면으로 바꿔서 버튼이 보이게
+  if (el && el !== root){
+    const r = exitFull();
+    if (r && r.then) r.then(enterFull, enterFull); else setTimeout(enterFull, 100);
+  }
+}
+document.addEventListener('fullscreenchange', onFsChange);
+document.addEventListener('webkitfullscreenchange', onFsChange);
 $('btnSound').addEventListener('click', () => { try{ player.unMute(); player.setVolume(100); player.playVideo(); }catch(e){} $('btnSound').style.display = 'none'; });
 // 설정 열기: 손가락/마우스가 닿는 순간 바로 열리게 (click 기다리지 않음)
 function openSetup(e){
