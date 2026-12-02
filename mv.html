@@ -59,7 +59,7 @@ body.playing.idle #cover{display:block}
 <script>
 {
 const $ = id => document.getElementById(id);
-const VER = '16'; // 고칠 때마다 1씩 올리기 (열려 있는 화면이 새 버전을 알아서 불러옴)
+const VER = '17'; // 고칠 때마다 1씩 올리기 (열려 있는 화면이 새 버전을 알아서 불러옴)
 const store = {
   get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } },
   set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} }
@@ -270,7 +270,9 @@ const root = document.documentElement;
 function fsEl(){ return document.fullscreenElement || document.webkitFullscreenElement || null; }
 function enterFull(){
   const f = root.requestFullscreen || root.webkitRequestFullscreen;
-  if (f) try{ const r = f.call(root); if (r && r.catch) r.catch(()=>{}); }catch(e){}
+  const fail = () => { status('이 브라우저는 페이지 전체화면을 지원하지 않아요'); showControls(); };
+  if (!f) return fail();
+  try{ const r = f.call(root); if (r && r.catch) r.catch(fail); }catch(e){ fail(); }
 }
 function exitFull(){
   const f = document.exitFullscreen || document.webkitExitFullscreen;
@@ -295,6 +297,10 @@ function openSetup(e){
 // 키보드/리모컨: S 또는 ESC 키로도 설정 열기
 document.addEventListener('keydown', e => {
   if (e.key === 's' || e.key === 'S' || e.key === 'ㄴ' || e.key === 'Escape') openSetup();
+  // 리모컨: 다음곡(⏭)·채널 올림·N 키로 다음 곡 (전체화면이라 버튼이 안 보여도 넘길 수 있게)
+  if (document.body.classList.contains('playing') &&
+      (e.key === 'MediaTrackNext' || e.key === 'ChannelUp' || e.key === 'n' || e.key === 'N' || e.key === 'ㅜ' ||
+       e.keyCode === 427 || e.keyCode === 33 || e.keyCode === 417 || e.keyCode === 176)) { e.preventDefault(); next(); }
 });
 
 }
