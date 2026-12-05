@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>웨더 레전드</title>
+<style>
+/* 앱(웨더 레전드) 메인 화면을 컴퓨터 브라우저용으로 옮긴 것. 색·카드·뱃지는 앱과 같음 */
+:root{--bg:#F3F5F8;--card:#fff;--ink:#101828;--muted:#5B6472;--body:#344054;--line:#EEF0F3;--blue:#1D5FD8;--sun:#D97706;--faint:#98A2B3;--gfs:#6941C6;--ecmwf:#E8772E}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:20px max(16px,3vw) 32px}
+.head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.head .t{flex:1 1 220px}
+.date{font-size:13px;color:var(--muted)}
+.place{font-size:24px;font-weight:700}
+.pill,select{appearance:none;border:0;background:var(--card);border-radius:22px;min-height:44px;padding:0 16px;font:700 13px/1 inherit;font-family:inherit;color:var(--ink);cursor:pointer}
+select{padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 17px) 20px,calc(100% - 12px) 20px;background-size:5px 5px;background-repeat:no-repeat}
+.pill:hover,select:hover{background-color:#e6eaf0}
+.pill:focus-visible,select:focus-visible,.day:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:20px;margin-top:20px;align-items:stretch}
+.hero{display:flex;align-items:center;justify-content:space-between;padding:8px 4px}
+.big{font-size:76px;font-weight:300;line-height:1}
+.sub{font-size:15px;color:var(--muted);margin-top:6px}
+.card{background:var(--card);border-radius:20px;padding:18px}
+.row{display:flex;align-items:center;gap:8px}
+.h{font-size:16px;font-weight:700;flex:1}
+.note{font-size:12px;color:var(--muted)}
+.badge{border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;min-width:64px;text-align:center;white-space:nowrap}
+.s0{background:#E8F6EE;color:#157F3D}.s1,.s2{background:#FFF0E8;color:#B93815}.s3{background:#EEF0F3;color:#475467}
+.vt{font-size:15px;font-weight:700;margin-top:10px}
+.vx{font-size:14px;color:var(--body);margin-top:4px}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.chip{background:var(--bg);border-radius:12px;padding:10px}
+.chip .n{font-size:11px;color:var(--muted)}.chip .v{font-size:15px;font-weight:700;margin-top:2px}
+.sec{margin-top:16px}
+.src{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--body);margin-top:14px}
+.dot{width:8px;height:8px;border-radius:50%}
+.hs{overflow-x:auto;margin-top:8px;scrollbar-width:thin}
+.hs svg{display:block}
+.sep{height:1px;background:var(--line);margin-top:14px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:12px;flex-wrap:wrap}
+.day{display:flex;align-items:center;gap:10px;min-height:56px;border-top:1px solid var(--line);cursor:pointer;padding:6px 4px;border-radius:8px}
+.day:hover{background:#F7F8FA}
+.day .d{width:62px;font-weight:700;font-size:14px;white-space:nowrap}
+.day .m{flex:1}.day .m div:last-child{font-size:12px;color:var(--muted)}
+.cmp{padding:4px 4px 14px 76px}
+.cmp table{border-collapse:collapse;width:100%;max-width:520px;font-size:13px}
+.cmp th{color:var(--muted);font-weight:400;text-align:right;padding:4px 8px}
+.cmp th:first-child,.cmp td:first-child{text-align:left}
+.cmp td{padding:4px 8px;text-align:right;white-space:nowrap;border-top:1px solid var(--line)}
+.foot{text-align:center;font-size:12px;color:var(--muted);margin-top:16px}
+.msg{color:var(--muted);margin-top:24px}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.cmp{padding-left:4px}.big{font-size:64px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="t"><div class="date" id="date"></div><div class="place" id="place">서울</div></div>
+    <select id="sido" aria-label="시·도"></select>
+    <select id="gu" aria-label="시·군·구"></select>
+    <button class="pill" id="here">현재 위치</button>
+    <button class="pill" id="reload">새로고침</button>
+  </div>
+  <div id="main"><div class="msg">세 곳의 예보를 모으는 중이에요…</div></div>
+  <div class="foot" id="foot">출처: 기상청, Open-Meteo(ECMWF·GFS)</div>
+</div>
+<script>
+{
+const REGIONS = {"서울":[["종로구",37.5949,126.9774],["중구",37.5602,126.996],["용산구",37.5314,126.9799],["성동구",37.551,127.0411],["광진구",37.5467,127.0858],["동대문구",37.582,127.0548],["중랑구",37.5978,127.0929],["성북구",37.6057,127.0176],["강북구",37.6435,127.0112],["도봉구",37.6691,127.0324],["노원구",37.6525,127.075],["은평구",37.6193,126.927],["서대문구",37.5778,126.9391],["마포구",37.5593,126.9083],["양천구",37.5248,126.8554],["강서구",37.5613,126.8228],["구로구",37.4944,126.8563],["금천구",37.4606,126.9008],["영등포구",37.5223,126.9102],["동작구",37.4989,126.9516],["관악구",37.4674,126.9454],["서초구",37.4736,127.0311],["강남구",37.4965,127.0633],["송파구",37.5056,127.1153],["강동구",37.5503,127.147]],"부산":[["중구",35.1054,129.0323],["서구",35.103,129.0149],["동구",35.1283,129.0449],["영도구",35.0788,129.0649],["부산진구",35.1653,129.0431],["동래구",35.2062,129.0793],["남구",35.1254,129.0944],["북구",35.2293,129.0235],["해운대구",35.1937,129.1537],["사하구",35.0896,128.9746],["금정구",35.2589,129.0916],["강서구",35.1548,128.9027],["연제구",35.1824,129.083],["수영구",35.1612,129.1116],["사상구",35.158,128.9866],["기장군",35.298,129.201]],"대구":[["중구",35.8664,128.5935],["동구",35.9345,128.6855],["서구",35.8749,128.5497],["남구",35.8351,128.5854],["북구",35.9285,128.5774],["수성구",35.834,128.6613],["달서구",35.8276,128.5294],["달성군",35.7325,128.5093],["군위군",36.1701,128.6481]],"인천":[["제물포구",37.474,126.63],["영종구",37.476,126.4683],["미추홀구",37.4526,126.6646],["연수구",37.3922,126.6498],["남동구",37.4311,126.7264],["부평구",37.4967,126.7212],["계양구",37.5573,126.7347],["서구",37.54,126.672],["검단구",37.598,126.66],["강화군",37.7054,126.444],["옹진군",37.9537,124.675]],"광주":[["동구",35.1174,126.9494],["서구",35.1357,126.8507],["남구",35.0941,126.8568],["북구",35.1932,126.9254],["광산구",35.165,126.7529]],"대전":[["동구",36.324,127.4751],["중구",36.2809,127.411],["서구",36.2803,127.3451],["유성구",36.3769,127.3334],["대덕구",36.4123,127.4401]],"울산":[["중구",35.5711,129.3082],["남구",35.5145,129.3293],["동구",35.5254,129.4262],["북구",35.6102,129.38],["울주군",35.5461,129.1877]],"세종":[["세종시",36.5607,127.2587]],"경기":[["수원시 장안구",37.314,127.0034],["수원시 권선구",37.2605,126.9798],["수원시 팔달구",37.2775,127.0162],["수원시 영통구",37.2751,127.0567],["성남시 수정구",37.4353,127.1043],["성남시 중원구",37.4334,127.1639],["성남시 분당구",37.3793,127.106],["의정부시",37.7362,127.0684],["안양시 만안구",37.4041,126.9114],["안양시 동안구",37.4004,126.9555],["부천시 원미구",37.4998,126.7789],["부천시 소사구",37.475,126.7968],["부천시 오정구",37.5276,126.7935],["광명시",37.4451,126.8647],["평택시",37.0122,126.9911],["동두천시",37.9165,127.0779],["안산시 상록구",37.316,126.8708],["안산시 단원구",37.32,126.806],["고양시 덕양구",37.6559,126.8787],["고양시 일산동구",37.6798,126.7974],["고양시 일산서구",37.6803,126.7279],["과천시",37.4339,127.0028],["구리시",37.599,127.1315],["남양주시",37.6626,127.2437],["오산시",37.1633,127.0513],["시흥시",37.3867,126.7843],["군포시",37.3434,126.921],["의왕시",37.3625,126.9897],["하남시",37.5228,127.206],["용인시 처인구",37.2034,127.2529],["용인시 기흥구",37.2674,127.1213],["용인시 수지구",37.3335,127.0716],["파주시",37.8556,126.8095],["이천시",37.2098,127.4809],["안성시",37.035,127.3028],["김포시",37.6797,126.6269],["화성시 만세구",37.12,126.83],["화성시 효행구",37.215,126.95],["화성시 병점구",37.207,127.035],["화성시 동탄구",37.2,127.09],["광주시",37.4031,127.3012],["양주시",37.8087,127.0012],["포천시",37.9699,127.2504],["여주시",37.3025,127.6157],["연천군",38.0971,127.0239],["가평군",37.8186,127.4502],["양평군",37.518,127.5792]],"강원":[["춘천시",37.8899,127.74],["원주시",37.3083,127.9294],["강릉시",37.7093,128.8324],["동해시",37.5069,129.0558],["태백시",37.1724,128.9801],["속초시",38.1761,128.5197],["삼척시",37.2776,129.122],["홍천군",37.7448,128.0746],["횡성군",37.5089,128.0772],["영월군",37.2039,128.5003],["평창군",37.5568,128.4828],["정선군",37.3788,128.7391],["철원군",38.2435,127.4137],["화천군",38.1384,127.6852],["양구군",38.184,127.9994],["인제군",38.0691,128.2633],["고성군",38.3779,128.3995],["양양군",38.0046,128.5953]],"충북":[["청주시 상당구",36.5921,127.585],["청주시 서원구",36.5476,127.4386],["청주시 흥덕구",36.6469,127.3692],["청주시 청원구",36.7206,127.4913],["충주시",37.0151,127.8957],["제천시",37.0608,128.1408],["보은군",36.4899,127.7292],["옥천군",36.3204,127.6567],["영동군",36.1597,127.8143],["증평군",36.7865,127.6046],["진천군",36.871,127.4404],["괴산군",36.7697,127.8297],["음성군",36.9762,127.6142],["단양군",36.9946,128.3879]],"충남":[["천안시 동남구",36.7645,127.2201],["천안시 서북구",36.8948,127.1627],["공주시",36.4799,127.0751],["보령시",36.3413,126.6037],["아산시",36.8074,126.9801],["서산시",36.7838,126.4638],["논산시",36.1909,127.1577],["계룡시",36.2916,127.2344],["당진시",36.903,126.6538],["금산군",36.119,127.4783],["부여군",36.2464,126.8569],["서천군",36.1073,126.7043],["청양군",36.4306,126.853],["홍성군",36.5699,126.6253],["예산군",36.6706,126.7843],["태안군",36.7727,126.2578]],"전북":[["전주시 완산구",35.7913,127.1208],["전주시 덕진구",35.8582,127.1121],["군산시",35.9525,126.7413],["익산시",36.0231,126.9895],["정읍시",35.6027,126.9059],["남원시",35.4225,127.442],["김제시",35.8068,126.896],["완주군",35.9227,127.223],["진안군",35.8289,127.4301],["무주군",35.9394,127.713],["장수군",35.6575,127.5443],["임실군",35.5983,127.2366],["순창군",35.4336,127.0899],["고창군",35.4488,126.6162],["부안군",35.6809,126.6558]],"전남":[["목포시",34.8103,126.4072],["여수시",34.782,127.6429],["순천시",34.9946,127.3894],["나주시",34.9884,126.7202],["광양시",35.0265,127.6497],["담양군",35.2914,126.9952],["곡성군",35.2166,127.2635],["구례군",35.2368,127.5031],["고흥군",34.623,127.3182],["보성군",34.8145,127.161],["화순군",35.0083,127.0335],["장흥군",34.6758,126.9219],["강진군",34.6205,126.7722],["해남군",34.5587,126.5119],["영암군",34.7949,126.6214],["무안군",34.9538,126.4252],["함평군",35.1127,126.5355],["영광군",35.278,126.4619],["장성군",35.3296,126.7687],["완도군",34.3452,126.699],["진도군",34.4592,126.2428],["신안군",35.0788,126.1645]],"경북":[["포항시 남구",35.9584,129.4379],["포항시 북구",36.165,129.2345],["경주시",35.8266,129.2365],["김천시",36.0605,128.0779],["안동시",36.5803,128.78],["구미시",36.2073,128.3555],["영주시",36.8705,128.5976],["영천시",36.0157,128.9428],["상주시",36.4296,128.0669],["문경시",36.691,128.1491],["경산시",35.8338,128.8089],["의성군",36.362,128.6149],["청송군",36.3571,129.0574],["영양군",36.6965,129.1451],["영덕군",36.4825,129.3176],["청도군",35.6729,128.7873],["고령군",35.7379,128.3061],["성주군",35.907,128.2342],["칠곡군",36.0156,128.4627],["예천군",36.6541,128.4225],["봉화군",36.9342,128.9129],["울진군",36.9041,129.3124],["울릉군",37.5023,130.8611]],"경남":[["창원시 의창구",35.3119,128.6489],["창원시 성산구",35.1988,128.6716],["창원시 마산합포구",35.1366,128.4846],["창원시 마산회원구",35.2322,128.5366],["창원시 진해구",35.1286,128.7379],["진주시",35.2051,128.1297],["통영시",34.9006,128.3954],["사천시",35.0382,128.1092],["김해시",35.2722,128.8452],["밀양시",35.4983,128.7898],["거제시",34.8666,128.6253],["양산시",35.4019,129.041],["의령군",35.3925,128.2771],["함안군",35.291,128.4309],["창녕군",35.5089,128.4928],["고성군",35.0163,128.2906],["남해군",34.8096,127.9272],["하동군",35.1375,127.779],["산청군",35.3686,127.8844],["함양군",35.5518,127.7221],["거창군",35.7326,127.9041],["합천군",35.5767,128.1417]],"제주":[["제주시",33.4381,126.5284],["서귀포시",33.3252,126.5823]]};
+const KMA_KEY = "";
+const KMA = "기상청", ECMWF = "유럽 ECMWF", GFS = "미국 GFS";
+const SUN = 0, CLOUD = 1, RAIN = 2, SNOW = 3;
+const COLORS = {[KMA]: "#1D5FD8", [ECMWF]: "#E8772E", [GFS]: "#6941C6"};
+const DOW = ["일", "월", "화", "수", "목", "금", "토"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2, "0");
+
+// ── 한국 시간 ──
+function kstNow() {
+  const d = new Date(Date.now() + 9 * 3600e3);
+  return {y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes(), dow: d.getUTCDay(), ms: d.getTime()};
+}
+const dayKey = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+const hourKey = (dk, h) => `${dk}T${pad(h)}:00`;
+function addDays(dk, n) { const t = new Date(dk + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+function addHours(hk, n) { const t = new Date(hk + ":00Z"); t.setUTCHours(t.getUTCHours() + n); return t.toISOString().slice(0, 16); }
+
+// ── 표시 ──
+const temp = v => v == null ? "—" : Math.round(v) + "°";
+const mm = v => v == null ? "—" : v < 1 ? "0mm" : Math.round(v) + "mm";
+const mmHour = v => v == null || v < 0.05 ? "—" : v < 1 ? v.toFixed(1) : Math.round(v) + "mm";
+function mmRange(lo, hi) {
+  if (hi == null) return "—";
+  if (hi < 1) return "0mm";
+  const a = lo == null || lo < 1 ? 0 : Math.round(lo), b = Math.round(hi);
+  return a === b ? "약 " + b + "mm" : a + "~" + b + "mm";
+}
+const kindName = k => k === SUN ? "맑음" : k === RAIN ? "비" : k === SNOW ? "눈" : "흐림";
+const iconColor = k => k === SUN ? "#D97706" : (k === RAIN || k === SNOW) ? "#1D5FD8" : "#5B6472";
+const CLOUD_D = "M7 16L17 16C20 16 21.5 13.5 20.5 11.5C19.7 9.8 18 9 16.5 9.3C15.8 6.3 13.5 4.5 11 4.5C8 4.5 6 6.8 6 9.6C3.8 10 2.5 11.6 2.5 13.2C2.5 14.8 4.2 16 7 16Z";
+function iconInner(k) {
+  const c = iconColor(k);
+  let s = `<g fill="none" stroke="${c}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">`;
+  if (k === SUN) {
+    s += '<circle cx="12" cy="12" r="4.3"/>';
+    for (let i = 0; i < 8; i++) { const a = Math.PI / 4 * i; s += `<line x1="${12 + Math.cos(a) * 7}" y1="${12 + Math.sin(a) * 7}" x2="${12 + Math.cos(a) * 9.5}" y2="${12 + Math.sin(a) * 9.5}"/>`; }
+  } else if (k === RAIN) s += `<path d="${CLOUD_D}"/><line x1="8.5" y1="18.5" x2="7.5" y2="21"/><line x1="12.5" y1="18.5" x2="11.5" y2="21"/><line x1="16.5" y1="18.5" x2="15.5" y2="21"/>`;
+  else if (k === SNOW) s += `<path d="${CLOUD_D}"/><g fill="${c}" stroke="none"><circle cx="8" cy="19.5" r="1"/><circle cx="12" cy="21" r="1"/><circle cx="16" cy="19.5" r="1"/></g>`;
+  else s += `<path transform="translate(0 2)" d="${CLOUD_D}"/>`;
+  return s + "</g>";
+}
+const icon = (k, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${iconInner(k)}</svg>`;
+
+// ── 수집: Open-Meteo ──
+function wmo(c) { if (c <= 1) return SUN; if (c <= 48) return CLOUD; if ((c >= 71 && c <= 77) || c === 85 || c === 86) return SNOW; return RAIN; }
+async function openMeteo(name, model, lat, lon) {
+  const s = {name, days: {}, hours: {}, nowTemp: null, nowKind: -1, error: null};
+  try {
+    const url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat.toFixed(4) + "&longitude=" + lon.toFixed(4)
+      + "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,weather_code"
+      + "&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,precipitation,weather_code"
+      + "&models=" + model + "&timezone=Asia%2FSeoul&forecast_days=7";
+    const j = await (await fetch(url)).json();
+    if (j.error) throw new Error(j.reason);
+    const d = j.daily;
+    d.time.forEach((t, i) => {
+      const f = {tmax: d.temperature_2m_max?.[i], tmin: d.temperature_2m_min?.[i], mm: d.precipitation_sum?.[i], pop: d.precipitation_probability_max?.[i], kind: d.weather_code?.[i] == null ? -1 : wmo(d.weather_code[i])};
+      if (f.tmax != null || f.mm != null) s.days[t] = f;
+    });
+    const h = j.hourly;
+    h?.time.forEach((t, i) => {
+      const f = {temp: h.temperature_2m?.[i], pop: h.precipitation_probability?.[i], mm: h.precipitation?.[i], kind: h.weather_code?.[i] == null ? -1 : wmo(h.weather_code[i])};
+      if (f.temp != null || f.mm != null) s.hours[t] = f;
+    });
+    if (j.current) { s.nowTemp = j.current.temperature_2m; if (j.current.weather_code != null) s.nowKind = wmo(j.current.weather_code); }
+    if (!Object.keys(s.days).length) s.error = "자료 없음";
+  } catch (e) { s.error = "불러오기 실패"; }
+  return s;
+}
+
+// ── 수집: 기상청 단기예보 ──
+function grid(lat, lon) {
+  const RE = 6371.00877, GRID = 5.0, SLAT1 = 30.0, SLAT2 = 60.0, OLON = 126.0, OLAT = 38.0, XO = 43, YO = 136, D = Math.PI / 180;
+  const re = RE / GRID, s1 = SLAT1 * D, s2 = SLAT2 * D, olon = OLON * D, olat = OLAT * D;
+  let sn = Math.tan(Math.PI * .25 + s2 * .5) / Math.tan(Math.PI * .25 + s1 * .5);
+  sn = Math.log(Math.cos(s1) / Math.cos(s2)) / Math.log(sn);
+  let sf = Math.tan(Math.PI * .25 + s1 * .5); sf = Math.pow(sf, sn) * Math.cos(s1) / sn;
+  let ro = Math.tan(Math.PI * .25 + olat * .5); ro = re * sf / Math.pow(ro, sn);
+  let ra = Math.tan(Math.PI * .25 + lat * D * .5); ra = re * sf / Math.pow(ra, sn);
+  let th = lon * D - olon; if (th > Math.PI) th -= 2 * Math.PI; if (th < -Math.PI) th += 2 * Math.PI; th *= sn;
+  return [Math.floor(ra * Math.sin(th) + XO + .5), Math.floor(ro - ra * Math.cos(th) + YO + .5)];
+}
+function pcp(v) {
+  v = (v || "").trim();
+  if (!v || v.includes("없음")) return 0;
+  if (v.includes("미만")) return 0.5;
+  const n = v.replace("mm", "").replace("이상", "").trim();
+  if (n.includes("~")) { const [a, b] = n.split("~").map(parseFloat); return (a + b) / 2; }
+  return parseFloat(n) || 0;
+}
+async function kma(lat, lon) {
+  const s = {name: KMA, days: {}, hours: {}, nowTemp: null, nowKind: -1, error: null};
+  if (!KMA_KEY) { s.error = "웹에선 안 쓰임"; return s; }
+  try {
+    const [nx, ny] = grid(lat, lon);
+    const t = new Date(Date.now() + 9 * 3600e3 - 15 * 60e3);
+    let bd = t.toISOString().slice(0, 10), bh = -1;
+    for (const b of [23, 20, 17, 14, 11, 8, 5, 2]) if (t.getUTCHours() >= b) { bh = b; break; }
+    if (bh < 0) { bd = addDays(bd, -1); bh = 23; }
+    const url = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst?serviceKey=" + encodeURIComponent(KMA_KEY)
+      + "&pageNo=1&numOfRows=2000&dataType=JSON&base_date=" + bd.replace(/-/g, "") + "&base_time=" + pad(bh) + "00&nx=" + nx + "&ny=" + ny;
+    let body;
+    try { body = (await (await fetch(url)).text()).trim(); }
+    catch (e) { s.error = "브라우저에선 못 불러옴"; return s; }
+    if (!body.startsWith("{")) { s.error = body.includes("SERVICE_KEY") ? "키 확인 필요" : "응답 오류"; return s; }
+    const resp = JSON.parse(body).response;
+    if (resp.header.resultCode !== "00") { s.error = "응답 오류 " + resp.header.resultCode; return s; }
+    const n = kstNow(), nowH = hourKey(dayKey(n.y, n.mo, n.d), n.h);
+    const agg = {}, sp = {};
+    let best = null;
+    for (const it of resp.body.items.item) {
+      const dk = it.fcstDate.slice(0, 4) + "-" + it.fcstDate.slice(4, 6) + "-" + it.fcstDate.slice(6, 8);
+      const hk = dk + "T" + it.fcstTime.slice(0, 2) + ":00";
+      const a = agg[dk] ??= {tmps: [], tmx: null, tmn: null, mm: 0, pop: 0, hasPcp: false, hasPop: false, rainH: 0, snowH: 0, cloudH: 0, hours: 0};
+      const hf = s.hours[hk] ??= {temp: null, pop: null, mm: null, kind: -1};
+      const p = sp[hk] ??= [-1, 0];
+      const v = it.fcstValue;
+      switch (it.category) {
+        case "TMP": a.tmps.push(+v); hf.temp = +v; if (hk >= nowH && (best == null || hk < best)) { best = hk; s.nowTemp = +v; } break;
+        case "TMX": a.tmx = +v; break;
+        case "TMN": a.tmn = +v; break;
+        case "PCP": a.mm += pcp(v); a.hasPcp = true; hf.mm = pcp(v); break;
+        case "POP": a.pop = Math.max(a.pop, +v); a.hasPop = true; hf.pop = +v; break;
+        case "PTY": { const q = Math.trunc(+v); p[1] = q; if ([1, 4, 5].includes(q)) a.rainH++; else if ([2, 3, 6, 7].includes(q)) a.snowH++; break; }
+        case "SKY": { const k = Math.trunc(+v); p[0] = k; a.hours++; if (k >= 3) a.cloudH++; break; }
+      }
+    }
+    for (const [dk, a] of Object.entries(agg)) {
+      const f = {tmax: a.tmx ?? (a.tmps.length ? Math.max(...a.tmps) : null), tmin: a.tmn ?? (a.tmps.length ? Math.min(...a.tmps) : null), mm: a.hasPcp ? a.mm : null, pop: a.hasPop ? a.pop : null};
+      f.kind = a.snowH > 0 && a.snowH >= a.rainH ? SNOW : a.rainH > 0 ? RAIN : a.hours > 0 && a.cloudH * 2 >= a.hours ? CLOUD : SUN;
+      s.days[dk] = f;
+    }
+    for (const [hk, [sky, q]] of Object.entries(sp)) {
+      s.hours[hk].kind = [1, 4, 5].includes(q) ? RAIN : [2, 3, 6, 7].includes(q) ? SNOW : sky >= 3 ? CLOUD : sky >= 0 ? SUN : -1;
+    }
+    const today = s.days[dayKey(n.y, n.mo, n.d)];
+    if (today) s.nowKind = today.kind;
+    if (!Object.keys(s.days).length) s.error = "자료 없음";
+  } catch (e) { s.error = "불러오기 실패"; }
+  return s;
+}
+
+// ── 판정 (앱과 같은 규칙) ──
+function rainy(f) {
+  if (f.mm != null && f.mm >= 1) return true;
+  if (f.pop != null && f.pop >= 60) return true;
+  if (f.mm == null && f.pop == null) return f.kind === RAIN || f.kind === SNOW;
+  return false;
+}
+function judge(dk, idx, sources) {
+  const v = {date: dk, kind: CLOUD};
+  const have = {};
+  for (const s of sources) if (!s.error && s.days[dk]) have[s.name] = s.days[dk];
+  const pri = idx <= 2 ? [KMA, ECMWF, GFS] : [ECMWF, KMA, GFS];
+  const rep = pri.map(n => have[n]).find(Boolean);
+  if (rep) { v.tmax = rep.tmax; v.tmin = rep.tmin; v.kind = rep.kind < 0 ? CLOUD : rep.kind; }
+  const fs = Object.values(have), n = fs.length;
+  let rains = 0, snows = 0, lo = null, hi = null, tLo = null, tHi = null;
+  for (const f of fs) {
+    if (rainy(f)) { rains++; if (f.kind === SNOW) snows++; }
+    if (f.mm != null) { if (lo == null || f.mm < lo) lo = f.mm; if (hi == null || f.mm > hi) hi = f.mm; }
+    if (f.tmax != null) { if (tLo == null || f.tmax < tLo) tLo = f.tmax; if (tHi == null || f.tmax > tHi) tHi = f.tmax; }
+  }
+  v.mmLo = lo; v.mmHi = hi;
+  const wet = snows * 2 > rains ? "눈" : "비", wetObj = wet === "눈" ? "눈을" : "비를", wetTop = wet === "눈" ? "눈은" : "비는";
+  if (n === 0) return Object.assign(v, {status: 3, badge: "자료 없음", title: "예보를 못 가져왔어요", text: "인터넷 연결을 확인하고 새로고침해 주세요."});
+  if (n === 1) {
+    const only = Object.keys(have)[0];
+    return Object.assign(v, {status: 3, badge: "한 곳만", title: rains > 0 ? `${wet} 예보 (${only})` : `맑거나 흐림 (${only})`, text: only + " 예보만 있어서 비교는 못 했어요."});
+  }
+  if (rains === 0) {
+    Object.assign(v, {status: 0, badge: "일치", title: wet === "눈" ? "눈 소식 없음" : "비 소식 없음", text: n + "곳 모두 비 소식 없어요. 우산 안 챙겨도 돼요."});
+    if (v.kind === RAIN || v.kind === SNOW) v.kind = CLOUD;
+  } else if (rains === n) {
+    if (hi != null && lo != null && hi >= 10 && hi >= 3 * Math.max(lo, 1)) {
+      Object.assign(v, {status: 2, badge: "양 엇갈림", title: wetTop + " 확실, 양은 엇갈림", text: `모두 ${wetObj} 예보하지만 양이 ${mm(lo)}~${mm(hi)}로 차이 나요. 우산 꼭 챙기고 큰${wet}에 대비하세요.`});
+    } else {
+      Object.assign(v, {status: 0, badge: "일치", title: wet + " 와요", text: `${n}곳 모두 ${wetObj} 예보해요${hi != null ? " (" + mmRange(lo, hi) + ")" : ""}. 우산 챙기세요.`});
+    }
+    v.kind = wet === "눈" ? SNOW : RAIN;
+  } else {
+    Object.assign(v, {status: 1, badge: "엇갈림", title: wet + " 여부가 엇갈려요", text: `${n}곳 중 ${rains}곳만 ${wetObj} 예보해요. 애매하면 우산 챙기는 게 안전해요.`});
+  }
+  if (tLo != null && tHi - tLo >= 4) v.text += ` 낮 기온도 출처마다 ${Math.round(tHi - tLo)}°까지 차이 나요.`;
+  return v;
+}
+
+// ── 화면 ──
+let sources = [], verdicts = [], loading = false, openDay = -1, updated = "";
+const badge = v => `<span class="badge s${v.status}">${esc(v.badge)}</span>`;
+function dayLabel(dk, i) {
+  if (i === 0) return "오늘"; if (i === 1) return "내일";
+  const t = new Date(dk + "T00:00:00Z");
+  return DOW[t.getUTCDay()] + " " + t.getUTCDate() + "일";
+}
+const src = n => sources.find(s => s.name === n);
+
+function hourlyHtml() {
+  const n = kstNow();
+  let h0 = hourKey(dayKey(n.y, n.mo, n.d), n.h);
+  const times = Array.from({length: 24}, (_, i) => addHours(h0, i));
+  const show = [];
+  let lo = Infinity, hi = -Infinity;
+  for (const nm of [KMA, ECMWF, GFS]) {
+    const s = src(nm);
+    if (!s || s.error) continue;
+    let any = false;
+    for (const t of times) { const h = s.hours[t]; if (h?.temp != null) { any = true; lo = Math.min(lo, h.temp); hi = Math.max(hi, h.temp); } }
+    if (any) show.push(s);
+  }
+  if (!show.length) return "";
+  const W = 58, Wt = W * times.length, X = i => i * W + W / 2;
+  const ty = t => 72 + (hi > lo ? (hi - t) / (hi - lo) : .5) * 34;
+  let out = `<div class="card sec"><div class="row"><div class="h">시간대별</div><div class="note">옆으로 밀어서 더 보기 · 세 줄이 함께 움직여요</div></div>`;
+  show.forEach((s, si) => {
+    if (si) out += '<div class="sep"></div>';
+    out += `<div class="src"><span class="dot" style="background:${COLORS[s.name]}"></span>${esc(s.name)}</div>`;
+    let g = "", pts = [], seg = [];
+    times.forEach((t, i) => {
+      const h = s.hours[t] || {};
+      g += `<text x="${X(i)}" y="14" text-anchor="middle" font-size="12" fill="${i ? "#5B6472" : "#1D5FD8"}" font-weight="${i ? 400 : 700}">${i ? +t.slice(11, 13) + "시" : "지금"}</text>`;
+      if (h.kind >= 0) g += `<g transform="translate(${X(i) - 12} 20)">${iconInner(h.kind)}</g>`;
+      if (h.temp != null) seg.push([X(i), ty(h.temp), h.temp]); else if (seg.length) { pts.push(seg); seg = []; }
+      const p = h.pop, pc = p == null ? "#98A2B3" : p >= 60 ? "#1D5FD8" : p >= 30 ? "#344054" : "#98A2B3";
+      g += `<text x="${X(i)}" y="132" text-anchor="middle" font-size="12" font-weight="700" fill="${pc}">${p == null ? "—" : Math.round(p) + "%"}</text>`;
+      const m = h.mm, wet = m != null && m >= .05;
+      if (wet) { const bh = Math.max(3, Math.min(m / 4, 1) * 30); g += `<rect x="${X(i) - 11}" y="${180 - bh}" width="22" height="${bh}" rx="4" fill="#1D5FD8" fill-opacity=".85"/>`; }
+      g += `<text x="${X(i)}" y="194" text-anchor="middle" font-size="11" fill="${wet ? "#344054" : "#98A2B3"}">${mmHour(m)}</text>`;
+    });
+    if (seg.length) pts.push(seg);
+    let line = "";
+    for (const sg of pts) {
+      line += `<polyline points="${sg.map(p => p[0] + "," + p[1].toFixed(1)).join(" ")}" fill="none" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round"/>`;
+      for (const [x, y, t] of sg) line += `<circle cx="${x}" cy="${y.toFixed(1)}" r="3.5" fill="#fff" stroke="#D97706" stroke-width="2"/><text x="${x}" y="${(y - 8).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="#101828">${Math.round(t)}°</text>`;
+    }
+    out += `<div class="hs"><svg width="${Wt}" height="200" font-family="inherit"><rect x="0" y="180" width="${Wt}" height="1" fill="#EEF0F3"/>${g}${line}</svg></div>`;
+  });
+  return out + `<div class="legend"><span><b style="color:#D97706">●</b> 기온</span><span><b style="color:#1D5FD8">%</b> 강수확률</span><span><b style="color:#1D5FD8">■</b> 강수량 (시간당)</span></div></div>`;
+}
+
+function render() {
+  const n = kstNow();
+  $("date").textContent = `${n.mo}월 ${n.d}일 (${DOW[n.dow]})`;
+  $("reload").textContent = loading ? "불러오는 중" : "새로고침";
+  $("foot").textContent = (updated ? updated + " 업데이트 · " : "") + "출처: 기상청, Open-Meteo(ECMWF·GFS)";
+  if (!verdicts.length) { $("main").innerHTML = `<div class="msg">${loading ? "세 곳의 예보를 모으는 중이에요…" : "예보를 불러오지 못했어요. 새로고침을 눌러 주세요."}</div>`; return; }
+  const today = verdicts[0];
+  let nowT = null, nowK = -1;
+  for (const nm of [KMA, ECMWF, GFS]) { const s = src(nm); if (s && !s.error && s.nowTemp != null) { nowT = s.nowTemp; nowK = s.nowKind; break; } }
+  if (nowK < 0) nowK = today.kind;
+  const chips = [KMA, ECMWF, GFS].map(nm => {
+    const s = src(nm), f = s && !s.error ? s.days[today.date] : null;
+    return `<div class="chip"><div class="n">${esc(nm)}</div><div class="v">${f ? temp(f.tmax) + " / " + temp(f.tmin) : "—"}</div><div class="n">${f ? "강수 " + mm(f.mm) : esc(s?.error || "")}</div></div>`;
+  }).join("");
+  let html = `<div class="top">
+    <div class="hero"><div><div class="big">${temp(nowT)}</div><div class="sub">${kindName(nowK)} · 최고 ${temp(today.tmax)} 최저 ${temp(today.tmin)}</div></div>${icon(nowK, 104)}</div>
+    <div class="card"><div class="row"><div class="h">오늘 판정</div>${badge(today)}</div><div class="vt">${esc(today.title)}</div><div class="vx">${esc(today.text)}</div><div class="chips">${chips}</div></div>
+  </div>`;
+  html += hourlyHtml();
+  html += `<div class="card sec" style="padding-bottom:8px"><div class="row" style="padding-bottom:8px"><div class="h">이번 주</div><div class="note">누르면 출처별 비교</div></div>`;
+  verdicts.forEach((v, i) => {
+    html += `<div class="day" tabindex="0" role="button" aria-expanded="${openDay === i}" data-i="${i}"><div class="d">${dayLabel(v.date, i)}</div>${icon(v.kind, 26)}<div class="m"><div>${temp(v.tmax)} / ${temp(v.tmin)}</div><div>강수 ${mmRange(v.mmLo, v.mmHi)}</div></div>${badge(v)}</div>`;
+    if (openDay === i) {
+      html += `<div class="cmp"><div class="vt" style="margin-top:0">${esc(v.title)}</div><div class="vx" style="margin-bottom:8px">${esc(v.text)}</div><table><tr><th>출처</th><th>최고</th><th>최저</th><th>강수량</th><th>강수확률</th></tr>`
+        + [KMA, ECMWF, GFS].map(nm => { const s = src(nm), f = s && !s.error ? s.days[v.date] : null;
+          return `<tr><td><span class="dot" style="display:inline-block;margin-right:6px;background:${COLORS[nm]}"></span>${esc(nm)}</td>` + (f ? `<td>${temp(f.tmax)}</td><td>${temp(f.tmin)}</td><td>${mm(f.mm)}</td><td>${f.pop == null ? "—" : Math.round(f.pop) + "%"}</td>` : `<td colspan="4" style="color:#98A2B3">${esc(s?.error || "자료 없음")}</td>`) + "</tr>"; }).join("")
+        + "</table></div>";
+    }
+  });
+  $("main").innerHTML = html + "</div>";
+  // 시간대별 세 줄 함께 밀기
+  const hs = [...document.querySelectorAll(".hs")];
+  let sync = false;
+  hs.forEach(el => el.addEventListener("scroll", () => { if (sync) return; sync = true; hs.forEach(o => { if (o !== el) o.scrollLeft = el.scrollLeft; }); requestAnimationFrame(() => sync = false); }));
+}
+
+$("main").addEventListener("click", e => { const d = e.target.closest(".day"); if (!d) return; const i = +d.dataset.i; openDay = openDay === i ? -1 : i; render(); });
+$("main").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest(".day")) { e.preventDefault(); e.target.click(); } });
+
+// ── 위치 ──
+let loc = {lat: 37.5665, lon: 126.9780, name: "서울"};
+try { const sv = JSON.parse(localStorage.getItem("wl-loc")); if (sv && sv.lat) loc = sv; } catch (e) {}
+function setLoc(l) { loc = l; try { localStorage.setItem("wl-loc", JSON.stringify(l)); } catch (e) {} $("place").textContent = l.name; refresh(); }
+const sidoSel = $("sido"), guSel = $("gu");
+sidoSel.innerHTML = '<option value="">시·도</option>' + Object.keys(REGIONS).map(s => `<option>${esc(s)}</option>`).join("");
+function fillGu() { const l = REGIONS[sidoSel.value] || []; guSel.innerHTML = '<option value="">시·군·구</option>' + l.map((g, i) => `<option value="${i}">${esc(g[0])}</option>`).join(""); }
+fillGu();
+sidoSel.addEventListener("change", fillGu);
+guSel.addEventListener("change", () => { const g = (REGIONS[sidoSel.value] || [])[guSel.value]; if (g) setLoc({lat: g[1], lon: g[2], name: sidoSel.value + " " + g[0]}); });
+$("here").addEventListener("click", () => {
+  if (!navigator.geolocation) return;
+  $("here").textContent = "찾는 중…";
+  navigator.geolocation.getCurrentPosition(p => {
+    $("here").textContent = "현재 위치";
+    const la = p.coords.latitude, lo = p.coords.longitude;
+    let best = null, bd = Infinity;
+    for (const [sd, l] of Object.entries(REGIONS)) for (const g of l) { const d = (g[1] - la) ** 2 + (g[2] - lo) ** 2; if (d < bd) { bd = d; best = sd + " " + g[0]; } }
+    setLoc({lat: la, lon: lo, name: bd < 0.05 ? best : "현재 위치"});
+  }, () => { $("here").textContent = "위치 못 찾음"; setTimeout(() => $("here").textContent = "현재 위치", 2500); }, {timeout: 15000});
+});
+$("reload").addEventListener("click", () => refresh());
+
+async function refresh() {
+  if (loading) return;
+  loading = true; render();
+  const got = await Promise.all([kma(loc.lat, loc.lon), openMeteo(ECMWF, "ecmwf_ifs025", loc.lat, loc.lon), openMeteo(GFS, "gfs_seamless", loc.lat, loc.lon)]);
+  const n = kstNow(), t0 = dayKey(n.y, n.mo, n.d);
+  sources = got;
+  verdicts = Array.from({length: 7}, (_, i) => judge(addDays(t0, i), i, got));
+  loading = false;
+  updated = pad(n.h) + ":" + pad(n.mi);
+  render();
+}
+$("place").textContent = loc.name;
+refresh();
+}
+</script>
+</body>
+</html>
