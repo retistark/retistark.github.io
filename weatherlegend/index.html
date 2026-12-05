@@ -175,7 +175,8 @@ async function kma(lat, lon) {
     try { body = (await (await fetch(url)).text()).trim(); }
     catch (e) { s.error = "불러오기 실패"; return s; }
     if (!body.startsWith("{")) { s.error = body.includes("SERVICE_KEY") ? "키 확인 필요" : "응답 오류"; return s; }
-    const resp = JSON.parse(body).response;
+    const j = JSON.parse(body), resp = j.response;
+    if (!resp) { s.error = j.error ? String(j.error) : "응답 오류"; return s; }
     if (resp.header.resultCode !== "00") { s.error = "응답 오류 " + resp.header.resultCode; return s; }
     const n = kstNow(), nowH = hourKey(dayKey(n.y, n.mo, n.d), n.h);
     const agg = {}, sp = {};
@@ -307,6 +308,8 @@ function hourlyHtml() {
     }
     out += `<div class="hs"><svg width="${Wt}" height="200" font-family="inherit"><rect x="0" y="180" width="${Wt}" height="1" fill="#EEF0F3"/>${g}${line}</svg></div>`;
   });
+  const bad = [KMA, ECMWF, GFS].map(src).filter(s => s && (s.error || !show.includes(s)));
+  if (bad.length) out += `<div class="sep"></div><div class="note" style="margin-top:10px">` + bad.map(s => esc(s.name) + ": " + esc(s.error || "이 시간대 자료 없음")).join(" · ") + "</div>";
   return out + `<div class="legend"><span><b style="color:#D97706">●</b> 기온</span><span><b style="color:#1D5FD8">%</b> 강수확률</span><span><b style="color:#1D5FD8">■</b> 강수량 (시간당)</span></div></div>`;
 }
 
