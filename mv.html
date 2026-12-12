@@ -44,7 +44,7 @@ body.playing.idle #cover{display:block}
     <label><input type="checkbox" id="shuffle"> 섞어서 재생 (셔플)</label>
     <p id="err"></p>
     <button id="start">▶ 시작</button>
-    <p class="hint">한 바퀴 다 돌면 재생목록을 새로 불러와서, 그사이 추가한 곡도 다음 바퀴부터 나와요. 재생 안 되는 영상은 자동으로 건너뛰어요.</p>
+    <p class="hint">전곡을 한 번씩 다 틀기 전엔 같은 곡이 다시 안 나오고, 꺼졌다 켜져도 틀던 곡부터 이어서 나와요. 그사이 추가한 곡도 자동으로 끼워 넣어요. 재생 안 되는 영상은 자동으로 건너뛰어요.</p>
   </div>
 </div>
 
@@ -59,7 +59,7 @@ body.playing.idle #cover{display:block}
 <script>
 {
 const $ = id => document.getElementById(id);
-const VER = '17'; // 고칠 때마다 1씩 올리기 (열려 있는 화면이 새 버전을 알아서 불러옴)
+const VER = '18'; // 고칠 때마다 1씩 올리기 (열려 있는 화면이 새 버전을 알아서 불러옴)
 const store = {
   get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } },
   set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} }
@@ -96,75 +96,139 @@ window.onYouTubeIframeAPIReady = () => {
   if (listId) start();
 };
 
-function loadList(){
-  // 매번 새로 불러와서 재생목록에 추가된 곡까지 반영
-  player.loadPlaylist({ list: listId, listType: 'playlist', index: 0 });
-  if ($('shuffle').checked) {
-    setTimeout(() => { try{ player.setShuffle(true); player.playVideoAt(0); }catch(e){} }, 1500);
-  }
-}
+// ───── 재생 순서 직접 관리 ─────
+// 유튜브 퍼가기 플레이어는 재생목록을 앞 200곡까지만 불러와서, 곡 목록(mv_list.json)을 받아
+// 우리가 한 곡씩 틀어요. 한 바퀴(전곡) 다 돌기 전엔 같은 곡이 다시 안 나오고,
+// 새로고침·오류가 나도 저장해 둔 순서·위치에서 이어서 틀어요.
+let allIds = [];   // 재생목록 전체 곡
+let order = [];    // 이번 바퀴 재생 순서
+let pos = 0;       // 지금 틀고 있는 곡 = order[pos]
+let qList = null;  // order가 어느 재생목록 것인지
+let lastAdvance = 0;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const qKey = () => 'mv_q_' + listId;
+const isShuffle = () => $('shuffle').checked;
 
-function restartLoop(){
-  loops++;
-  status('처음부터 다시 (' + loops + '바퀴째)');
-  loadList();
+function shuffled(a){
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
 }
+function saveQ(){ store.set(qKey(), JSON.stringify({ order, pos, shuffle: isShuffle() })); }
 
-function isLast(){
+// 곡 목록 받기: mv_list.json(전곡) + 플레이어가 읽은 재생목록(앞 200곡, 새로 넣은 곡 반영용)
+async function fetchIds(){
+  let ids = [];
   try{
-    const pl = player.getPlaylist() || [];
-    return pl.length > 0 && player.getPlaylistIndex() >= pl.length - 1;
-  }catch(e){ return false }
+    const r = await fetch('mv_list.json?t=' + Date.now(), { cache: 'no-store' });
+    const j = await r.json();
+    if (j && j.list === listId && Array.isArray(j.ids)) ids = j.ids.slice();
+  }catch(e){}
+  let pl = [];
+  try{
+    player.cuePlaylist({ list: listId, listType: 'playlist', index: 0 });
+    for (let i = 0; i < 16; i++){ await sleep(500); pl = player.getPlaylist() || []; if (pl.length) break; }
+  }catch(e){}
+  const seen = new Set(ids);
+  pl.forEach(id => { if (!seen.has(id)){ seen.add(id); ids.push(id); } });
+  if (ids.length) allIds = ids;
+}
+
+function newCycle(){
+  order = isShuffle() ? shuffled(allIds) : allIds.slice();
+  pos = 0;
+  saveQ();
+}
+
+// 저장된 순서를 불러오고, 그사이 지운 곡은 빼고 새로 넣은 곡은 남은 순서에 끼워 넣기
+function syncQueue(){
+  if (qList !== listId){
+    order = []; pos = 0; qList = listId;
+    try{
+      const q = JSON.parse(store.get(qKey()) || 'null');
+      if (q && Array.isArray(q.order) && q.shuffle === isShuffle()){ order = q.order; pos = Math.max(0, q.pos | 0); }
+    }catch(e){}
+  }
+  if (!order.length){ newCycle(); return; }
+  const now = new Set(allIds), had = new Set(order);
+  const played = order.slice(0, pos);
+  let rest = order.slice(pos).filter(id => now.has(id));
+  allIds.filter(id => !had.has(id)).forEach(id => {
+    if (isShuffle()) rest.splice(Math.floor(Math.random() * (rest.length + 1)), 0, id);
+    else rest.push(id);
+  });
+  order = played.concat(rest);
+  saveQ();
+}
+
+let cycling = false;
+async function playCurrent(){
+  if (pos >= order.length){
+    if (cycling) return;
+    cycling = true;
+    loops++;
+    status('전곡 다 틀었어요 → 새 바퀴 (' + loops + '바퀴째)');
+    await fetchIds();
+    newCycle();
+    cycling = false;
+  }
+  if (!order.length) return;
+  saveQ();
+  lastGood = Date.now();
+  try{ player.loadVideoById(order[pos]); }catch(e){}
+  status((pos + 1) + ' / ' + order.length + '곡');
 }
 
 function next(){
-  if (isLast()) restartLoop();
-  else { try{ player.nextVideo() }catch(e){ restartLoop() } }
+  const now = Date.now();
+  if (now - lastAdvance < 1500) return;   // 끝남·오류가 같이 와도 한 곡만 넘기기
+  lastAdvance = now;
+  pos++;
+  playCurrent();
+}
+
+async function begin(){
+  status('곡 목록 불러오는 중…');
+  await fetchIds();
+  if (!allIds.length){ status('곡 목록을 못 불러왔어요. 잠시 후 다시 시도'); setTimeout(begin, 30000); return; }
+  syncQueue();
+  started = true;
+  playCurrent();
+  tryPlay();
 }
 
 function start(){
   const id = parseList($('url').value) || listId;
   if (!id){ $('err').textContent = '재생목록 링크를 확인해 주세요. (list= 가 들어있는 주소)'; return; }
   if (!apiReady){ $('err').textContent = '유튜브 불러오는 중… 잠시 후 다시 눌러주세요.'; return; }
+  const shuffleChanged = store.get('mv_shuffle') !== null && store.get('mv_shuffle') !== (isShuffle() ? '1' : '0');
   listId = id;
   store.set('mv_list', id);
   store.set('mv_url', $('url').value.trim());
-  store.set('mv_shuffle', $('shuffle').checked ? '1' : '0');
+  store.set('mv_shuffle', isShuffle() ? '1' : '0');
+  if (shuffleChanged) qList = null;   // 셔플 켜고 끄면 새 순서로
   $('setup').style.display = 'none';
   document.body.classList.add('playing', 'idle');
   lastGood = Date.now();
 
-  if (player){ loadList(); return; }
+  if (player){ begin(); return; }
   player = new YT.Player('player', {
     width: '100%', height: '100%',
-    playerVars: { listType: 'playlist', list: listId, autoplay: 1, controls: 1, rel: 0, playsinline: 1, fs: 0 },
+    playerVars: { autoplay: 1, controls: 1, rel: 0, playsinline: 1, fs: 0 },
     events: {
-      onReady: e => {
-        started = true;
-        tryPlay();
-        if ($('shuffle').checked) setTimeout(() => { try{ player.setShuffle(true); player.playVideoAt(0); }catch(e){} }, 1500);
-      },
+      onReady: () => { begin(); },
       onStateChange: e => {
         if (e.data === YT.PlayerState.PAUSED) showControls(); // 일시정지 누르면 버튼도 보이게
         if (e.data === YT.PlayerState.PLAYING){
           lastGood = Date.now();
-          try{
-            const pl = player.getPlaylist() || [];
-            status((player.getPlaylistIndex()+1) + ' / ' + pl.length + '곡');
-          }catch(_){}
+          status((pos + 1) + ' / ' + order.length + '곡');
         }
-        // 마지막 곡이 끝나면 재생목록을 새로 불러와 1번부터
-        // (재생목록 끝에선 곡 번호를 못 읽어오는 경우가 있어서, 끝난 채로 있으면 무조건 처음부터)
-        if (e.data === YT.PlayerState.ENDED){
-          if (isLast()) restartLoop();
-          else {
-            setTimeout(() => { if (player.getPlayerState() === YT.PlayerState.ENDED) next(); }, 3000);
-            setTimeout(() => { if (player.getPlayerState() === YT.PlayerState.ENDED) restartLoop(); }, 8000);
-          }
-        }
+        // 곡이 끝나면 다음 곡 (마지막 곡이면 새 순서로 새 바퀴)
+        if (e.data === YT.PlayerState.ENDED && started && !cycling) next();
       },
       onError: e => {
         // 삭제/퍼가기 금지/지역 제한 영상은 건너뛰기
+        if (!started || cycling) return;
         status('재생 불가 영상 건너뜀 (오류 ' + e.data + ')');
         setTimeout(next, 1500);
       }
@@ -185,13 +249,13 @@ function tryPlay(){
   }, 4000);
 }
 
-// 감시 (5초마다)
-// - 끝난 채로 10초 넘으면 → 처음부터
+// 감시 (5초마다) — 처음부터 다시 트는 일 없이, 막히면 그 곡만 건너뛰기
+// - 끝난 채로 10초 넘으면 → 다음 곡
 // - 일시정지 3분 넘으면 → 다시 재생 (직원이 멈추고 깜빡해도 다시 나오게)
-// - 그 밖에 40초 넘게 안 나오면 → 재생 시도 → 다음 곡 → 계속 안 되면 처음부터
+// - 그 밖에 40초 넘게 안 나오면 → 재생 시도 → 그래도 안 되면 다음 곡
 let stuckCount = 0, pausedSince = 0, endedSince = 0;
 setInterval(() => {
-  if (!started || !player || !player.getPlayerState) return;
+  if (!started || cycling || !player || !player.getPlayerState) return;
   const st = player.getPlayerState(), now = Date.now();
   if (st === YT.PlayerState.PLAYING){ lastGood = now; stuckCount = 0; pausedSince = 0; endedSince = 0; return; }
   if (st === YT.PlayerState.PAUSED){
@@ -202,7 +266,7 @@ setInterval(() => {
   pausedSince = 0;
   if (st === YT.PlayerState.ENDED){
     if (!endedSince) endedSince = now;
-    if (now - endedSince > 10000){ endedSince = 0; lastGood = now; restartLoop(); }
+    if (now - endedSince > 10000){ endedSince = 0; lastGood = now; next(); }
     return;
   }
   endedSince = 0;
@@ -210,12 +274,12 @@ setInterval(() => {
     stuckCount++;
     lastGood = now;
     if (stuckCount === 1) tryPlay();
-    else if (stuckCount >= 4){ stuckCount = 0; restartLoop(); }
-    else next();
+    else if (stuckCount === 2) playCurrent();   // 같은 곡 다시 불러오기
+    else { stuckCount = 0; next(); }
   }
 }, 5000);
 
-// 하루에 한 번(새벽 5시쯤) 페이지 새로고침해서 브라우저 메모리 정리
+// 하루에 한 번(새벽 5시쯤) 페이지 새로고침해서 브라우저 메모리 정리 (틀던 곡부터 이어서)
 setInterval(() => {
   const d = new Date();
   if (started && d.getHours() === 5 && d.getMinutes() === 0){
