@@ -30,6 +30,9 @@ body.active #status{opacity:1}
 /* 가만히 있으면 투명 막을 깔아서 커서(마우스 점) 숨김. 마우스를 움직이면 바로 걷혀서 유튜브 조작은 그대로 됨 */
 #cover{position:fixed;inset:0;z-index:25;display:none;cursor:none;background:transparent}
 body.playing.idle #cover{display:block}
+/* 3곡마다 3초씩 보여주는 포인트 적립 안내 */
+#ad{position:fixed;inset:0;z-index:35;display:none;align-items:center;justify-content:center;background:#000}
+#ad img{width:100%;height:100%;object-fit:contain}
 #btnSound{display:none;position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:40;font-size:34px;padding:24px 40px;box-shadow:0 0 0 6px rgba(255,255,255,.3)}
 </style>
 </head>
@@ -48,6 +51,7 @@ body.playing.idle #cover{display:block}
   </div>
 </div>
 
+<div id="ad"><img src="point.jpg" alt="포인트 적립 안내"></div>
 <div id="cover"></div>
 <div id="status"></div>
 <button id="btnSound">🔊 소리 켜기</button>
@@ -179,11 +183,29 @@ async function playCurrent(){
   status((pos + 1) + ' / ' + order.length + '곡');
 }
 
+// 3곡마다 한 번씩 포인트 적립 안내 사진을 3초 보여주고 다음 곡으로
+const AD_EVERY = 3, AD_MS = 3000;
+let songCount = 0, adShowing = false;
+function showAd(){
+  adShowing = true;
+  try{ player.stopVideo(); }catch(e){}
+  $('ad').style.display = 'flex';
+  setTimeout(() => {
+    $('ad').style.display = 'none';
+    adShowing = false;
+    lastGood = Date.now();
+    playCurrent();
+  }, AD_MS);
+}
+
 function next(){
+  if (adShowing) return;
   const now = Date.now();
   if (now - lastAdvance < 1500) return;   // 끝남·오류가 같이 와도 한 곡만 넘기기
   lastAdvance = now;
   pos++;
+  songCount++;
+  if (songCount % AD_EVERY === 0){ showAd(); return; }
   playCurrent();
 }
 
@@ -228,7 +250,7 @@ function start(){
       },
       onError: e => {
         // 삭제/퍼가기 금지/지역 제한 영상은 건너뛰기
-        if (!started || cycling) return;
+        if (!started || cycling || adShowing) return;
         status('재생 불가 영상 건너뜀 (오류 ' + e.data + ')');
         setTimeout(next, 1500);
       }
@@ -255,7 +277,7 @@ function tryPlay(){
 // - 그 밖에 40초 넘게 안 나오면 → 재생 시도 → 그래도 안 되면 다음 곡
 let stuckCount = 0, pausedSince = 0, endedSince = 0;
 setInterval(() => {
-  if (!started || cycling || !player || !player.getPlayerState) return;
+  if (!started || cycling || adShowing || !player || !player.getPlayerState) return;
   const st = player.getPlayerState(), now = Date.now();
   if (st === YT.PlayerState.PLAYING){ lastGood = now; stuckCount = 0; pausedSince = 0; endedSince = 0; return; }
   if (st === YT.PlayerState.PAUSED){
