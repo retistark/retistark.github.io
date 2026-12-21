@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<title>포인트 관리</title>
+<style>
+  :root{ --red:#ff4b2b; --org:#ff7a45; --cream:#fffaf3; --ink:#2a1e17; --mute:#8a7466; --line:#f3e4d4; --gold:#f2a50f; --yel:#ffd34d;
+    --sh:0 4px 18px rgba(176,72,44,.10); --top:env(safe-area-inset-top,0px); --bot:env(safe-area-inset-bottom,0px); }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; height:100%; background:radial-gradient(circle at 90% 0%, #ffe3c2 0, transparent 40%), var(--cream); color:var(--ink);
+    font-family:"Pretendard","Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif; word-break:keep-all; overscroll-behavior:none}
+  button{font-family:inherit; border:0; cursor:pointer; color:inherit}
+  input,select{font-family:inherit}
+  .num{font-variant-numeric:tabular-nums}
+  .hide{display:none !important}
+
+  /* 잠금 화면 */
+  #lock{position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; padding:calc(var(--top) + 40px) 24px calc(var(--bot) + 20px)}
+  .brand{display:flex; align-items:center; gap:10px; background:var(--ink); color:#fff; border-radius:999px; padding:8px 16px 8px 8px; font-weight:900; font-size:17px}
+  .brand i{width:30px; height:30px; border-radius:50%; background:#ff5a36; display:flex; align-items:center; justify-content:center; font-style:normal}
+  .brand em{font-style:normal; background:var(--yel); color:#7a3b00; border-radius:999px; padding:2px 9px; font-size:13px}
+  #lock h1{font-size:26px; font-weight:900; margin:28px 0 6px; letter-spacing:-.03em}
+  #lock p{margin:0; color:var(--mute)}
+  .dots{display:flex; gap:14px; margin:28px 0; min-height:18px}
+  .dots i{width:16px; height:16px; border-radius:50%; border:2px solid var(--ink)}
+  .dots i.f{background:var(--red); border-color:var(--red)}
+  .keys{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; width:100%; max-width:340px; margin-top:auto}
+  .keys button{background:#fff; box-shadow:0 2px 8px rgba(176,72,44,.08); border-radius:18px; height:62px; font-size:26px; font-weight:800}
+  .keys button:active{background:#ffe9dc; transform:scale(.97)}
+  .keys .fn{font-size:16px; color:#b09a8c}
+  .remember{display:flex; align-items:center; gap:8px; margin:16px 0 10px; color:var(--mute); font-size:14px}
+  .remember input{width:18px; height:18px; accent-color:var(--red)}
+  .go{width:100%; max-width:340px; background:linear-gradient(135deg,var(--org),var(--red)); color:#fff; font-size:19px; font-weight:900;
+    border-radius:18px; padding:16px 0; box-shadow:0 8px 20px rgba(255,75,43,.30)}
+  .go:disabled{background:#eadbcd; box-shadow:none}
+
+  /* 앱 */
+  #app{position:fixed; inset:0; display:flex; flex-direction:column}
+  header{display:flex; align-items:center; gap:10px; padding:calc(var(--top) + 14px) 18px 10px}
+  header .t{flex:1; font-size:22px; font-weight:900; letter-spacing:-.03em}
+  header .t small{display:block; font-size:12px; font-weight:700; color:var(--mute); letter-spacing:0}
+  .icon{width:42px; height:42px; border-radius:50%; background:#fff; box-shadow:var(--sh); font-size:24px; font-weight:900; line-height:1; color:var(--red)}
+  .icon{display:flex; align-items:center; justify-content:center} .icon:active{transform:rotate(90deg)}
+  main{flex:1; overflow:auto; padding:4px 16px calc(var(--bot) + 90px)}
+  .page{display:none} .page.on{display:block}
+  nav{position:fixed; left:0; right:0; bottom:0; display:grid; grid-template-columns:repeat(5,1fr); background:#fff;
+    box-shadow:0 -4px 18px rgba(176,72,44,.10); padding:6px 4px calc(var(--bot) + 6px); border-radius:22px 22px 0 0}
+  nav button{background:none; padding:6px 0; font-size:12px; font-weight:800; color:#b09a8c; display:flex; flex-direction:column; align-items:center; gap:2px}
+  nav button b{font-size:21px; filter:grayscale(1); opacity:.6}
+  nav button.on{color:var(--red)} nav button.on b{filter:none; opacity:1}
+
+  .card{background:#fff; border-radius:20px; box-shadow:var(--sh); padding:16px; margin-bottom:12px}
+  .hero{background:linear-gradient(140deg,var(--org),var(--red)); color:#fff; box-shadow:0 10px 26px rgba(255,75,43,.30)}
+  .hero .k{font-size:14px; font-weight:800; opacity:.9}
+  .hero .big{font-size:38px; font-weight:900; letter-spacing:-.04em; margin:4px 0 10px}
+  .hero .big small{font-size:.45em; margin-left:2px}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+  .hero .grid2 div{background:rgba(255,255,255,.18); border-radius:14px; padding:9px 11px; font-size:12px; font-weight:700}
+  .hero .grid2 b{display:block; font-size:18px; font-weight:900}
+  .stat{background:#fff; border-radius:16px; box-shadow:var(--sh); padding:11px 12px; font-size:12px; color:var(--mute); font-weight:700}
+  .stat b{display:block; color:var(--ink); font-size:18px; font-weight:900; letter-spacing:-.03em; margin-top:2px}
+  .stat.hl b{color:var(--red)}
+  h3{font-size:16px; font-weight:900; margin:18px 4px 10px; display:flex; justify-content:space-between; align-items:center}
+  h3 button{background:none; color:var(--red); font-size:13px; font-weight:800}
+
+  .chips{display:flex; gap:6px; overflow-x:auto; margin:0 -16px 12px; padding:2px 16px; scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chips button{flex:none; background:#fff; box-shadow:0 2px 8px rgba(176,72,44,.08); border-radius:999px; padding:9px 15px; font-size:14px; font-weight:800; color:var(--mute)}
+  .chips button.on{background:var(--ink); color:#fff}
+
+  .list{background:#fff; border-radius:20px; box-shadow:var(--sh); padding:0 14px}
+  .row{display:flex; align-items:center; gap:11px; padding:12px 0; border-bottom:1px dashed var(--line)}
+  .row:last-child{border-bottom:0}
+  .row .ic{flex:none; width:38px; height:38px; border-radius:50%; background:#fff1e4; display:flex; align-items:center; justify-content:center; font-size:18px}
+  .row .d{flex:1; min-width:0; font-size:15px; font-weight:800; line-height:1.35}
+  .row .d span{display:block; font-size:12px; color:var(--mute); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .row .d .ph{color:var(--ink); font-size:13.5px; font-weight:800; letter-spacing:.01em}
+  .row .p{text-align:right; font-weight:900; font-size:16px; line-height:1.3; white-space:nowrap}
+  .row .p .pl{color:var(--red)} .row .p .mi{color:var(--ink)}
+  .row.cx{opacity:.42} .row.cx .p{text-decoration:line-through}
+  .row .cb{flex:none; background:#f4ebe2; color:var(--mute); font-size:12px; font-weight:800; border-radius:10px; padding:7px 9px}
+  .row .cb.arm{background:var(--red); color:#fff}
+  .empty{padding:30px 0; text-align:center; color:var(--mute)}
+  .more{width:100%; background:#fff; box-shadow:var(--sh); border-radius:16px; padding:14px 0; font-weight:800; margin-top:10px; color:var(--mute)}
+  .cnt{font-size:12px; color:var(--mute); margin:0 4px 8px}
+
+  .field{display:flex; gap:8px}
+  .inp{flex:1; min-width:0; background:#fff; border:2px solid var(--line); border-radius:14px; padding:13px 14px; font-size:18px; font-weight:800; color:var(--ink); outline:none}
+  .inp:focus{border-color:var(--org)}
+  .btn{background:var(--ink); color:#fff; border-radius:14px; padding:0 18px; font-size:16px; font-weight:900}
+  .btn.org{background:linear-gradient(135deg,var(--org),var(--red))}
+  .btn.ghost{background:#fff; color:var(--ink); box-shadow:var(--sh)}
+  .cust .bal{font-size:34px; font-weight:900; color:var(--red); letter-spacing:-.04em}
+  .cust .who{color:var(--mute); font-weight:700}
+  .acts{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px}
+  .acts button{padding:13px 0; border-radius:14px; font-weight:900; font-size:15px}
+
+  .pform{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .pform select,.pform input{background:#fff; border:2px solid var(--line); border-radius:12px; padding:11px 10px; font-size:15px; font-weight:700; color:var(--ink); width:100%}
+  .pform .w{grid-column:1/3}
+  .st{font-size:11px; font-weight:900; padding:2px 7px; border-radius:6px; margin-right:5px; vertical-align:2px}
+  .row .d .st{display:inline; font-size:11px; font-weight:900; white-space:nowrap}
+  .row .d .st.live{background:var(--red); color:#fff} .row .d .st.upcoming{background:var(--yel); color:#5a2d00} .row .d .st.done,.row .d .st.cancelled{background:#eee; color:#888}
+
+  .menu .row{cursor:pointer} .menu .row .d{font-size:16px}
+  .ver{text-align:center; color:#c8b8ab; font-size:12px; margin-top:16px}
+
+  /* 모달 */
+  .modal{position:fixed; inset:0; background:rgba(42,30,23,.5); display:none; align-items:flex-end; z-index:20}
+  .modal.on{display:flex}
+  .sheet{background:var(--cream); width:100%; border-radius:24px 24px 0 0; padding:22px 18px calc(var(--bot) + 18px)}
+  .sheet h4{margin:0 0 14px; font-size:19px; font-weight:900}
+  .sheet .inp{width:100%; margin-bottom:10px}
+  .sheet .row2{display:grid; grid-template-columns:1fr 2fr; gap:8px; margin-top:6px}
+  .sheet .row2 button{padding:15px 0; border-radius:14px; font-size:16px; font-weight:900}
+
+  .toast{position:fixed; left:50%; bottom:calc(var(--bot) + 96px); transform:translateX(-50%); background:rgba(0,0,0,.85); color:#fff;
+    padding:11px 20px; border-radius:999px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; white-space:nowrap; z-index:30}
+  .toast.on{opacity:1}
+  .busy{position:fixed; top:calc(var(--top) + 6px); left:50%; width:36px; height:4px; margin-left:-18px; border-radius:2px; background:var(--red); display:none; z-index:30; animation:bz 1s infinite}
+  .busy.on{display:block}
+  @keyframes bz{0%,100%{opacity:.3}50%{opacity:1}}
+
+  /* PC 웹: 휴대폰 폭(480px) 그대로 가운데에 */
+  @media (min-width:600px){
+    html,body{background:#f1e6da}
+    #lock,#app,nav{left:calc(50% - 240px); right:calc(50% - 240px)}
+    #lock,#app{background:radial-gradient(circle at 90% 0%, #ffe3c2 0, transparent 40%), var(--cream); box-shadow:0 0 40px rgba(120,60,30,.12)}
+    .modal{justify-content:center; align-items:center}
+    .sheet{max-width:440px; border-radius:24px}
+    main{scrollbar-width:thin}
+  }
+</style>
+</head>
+<body>
+
+<!-- 잠금 (PIN) -->
+<section id="lock">
+  <div class="brand"><i>🍲</i>신의주찹쌀순대<em>배곧점</em></div>
+  <h1>사장님 포인트 관리</h1>
+  <p>관리 PIN을 입력하세요</p>
+  <div class="dots" id="dots"></div>
+  <div class="keys" id="keys"></div>
+  <label class="remember"><input type="checkbox" id="remember" checked> 이 기기에서 PIN 기억하기</label>
+  <button class="go" id="login" disabled>확인</button>
+</section>
+
+<!-- 앱 -->
+<section id="app" class="hide">
+  <header>
+    <div class="t" id="hTitle">홈<small id="hSub"></small></div>
+    <button class="icon" id="refresh" aria-label="새로고침"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ff4b2b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+  </header>
+  <main id="main">
+    <!-- 홈 -->
+    <div class="page on" id="pHome">
+      <div class="card hero num">
+        <div class="k">오늘 적립 포인트</div>
+        <div class="big" id="tEarn">0<small>P</small></div>
+        <div class="grid2">
+          <div>적립 건수<b id="tCnt">0건</b></div>
+          <div>적립 대상 매출<b id="tAmt">0원</b></div>
+          <div>오늘 사용<b id="tUsed">0P</b></div>
+          <div>지금 진행 이벤트<b id="tPromo">없음</b></div>
+        </div>
+      </div>
+      <h3>이번 주 · 이번 달</h3>
+      <div class="grid2 num">
+        <div class="stat">이번 주 적립<b id="wEarn">-</b></div>
+        <div class="stat">이번 달 적립<b id="mEarn">-</b></div>
+        <div class="stat">이번 주 매출<b id="wAmt">-</b></div>
+        <div class="stat">이번 달 매출<b id="mAmt">-</b></div>
+        <div class="stat">이번 주 손님<b id="wCus">-</b></div>
+        <div class="stat">이번 달 손님<b id="mCus">-</b></div>
+      </div>
+      <h3>최근 적립 <button data-goto="pHist">전체 보기 ›</button></h3>
+      <div class="list num" id="recent"></div>
+    </div>
+
+    <!-- 전체 내역 -->
+    <div class="page" id="pHist">
+      <div class="chips" id="per">
+        <button data-p="0" class="on">오늘</button><button data-p="1">어제</button><button data-p="7">최근 7일</button>
+        <button data-p="30">최근 30일</button><button data-p="month">이번 달</button><button data-p="all">전체</button>
+      </div>
+      <div class="grid3 num" id="hSum"></div>
+      <h3 style="margin-top:16px">내역 <span class="cnt" id="hCnt" style="margin:0"></span></h3>
+      <div class="list num" id="hList"></div>
+      <button class="more hide" id="hMore"></button>
+    </div>
+
+    <!-- 손님 -->
+    <div class="page" id="pCust">
+      <div class="field">
+        <input class="inp num" id="cIn" inputmode="numeric" maxlength="13" placeholder="010 뒤 8자리" autocomplete="off">
+        <button class="btn org" id="cGo">조회</button>
+      </div>
+      <div id="cOut"></div>
+    </div>
+
+    <!-- 이벤트 -->
+    <div class="page" id="pPromo">
+      <div class="card">
+        <div class="pform">
+          <select id="pDay" class="w"></select>
+          <select id="pFrom"></select><select id="pTo"></select>
+          <select id="pMult"><option value="1.5" selected>1.5배</option><option value="2">2배</option></select>
+          <input id="pTitle" placeholder="이름 (선택)" maxlength="20">
+          <button class="go w" id="pAdd" style="max-width:none; padding:13px 0; font-size:16px">이벤트 추가</button>
+        </div>
+      </div>
+      <div class="cnt" id="pInfo"></div>
+      <div class="list" id="pList"></div>
+    </div>
+
+    <!-- 설정 -->
+    <div class="page" id="pSet">
+      <div class="card" id="ruleCard" style="color:var(--mute); font-size:14px; line-height:1.6"></div>
+      <div class="list menu">
+        <div class="row" id="mPin"><div class="ic">🔑</div><div class="d">PIN 변경<span>포스 관리 PIN도 같이 바뀌어요</span></div><div>›</div></div>
+        <div class="row" id="mOut"><div class="ic">🚪</div><div class="d">잠그기 (로그아웃)<span>기억한 PIN을 지워요</span></div><div>›</div></div>
+      </div>
+      <div class="ver" id="ver"></div>
+    </div>
+  </main>
+  <nav id="nav">
+    <button data-goto="pHome" class="on"><b>🏠</b>홈</button>
+    <button data-goto="pHist"><b>📜</b>전체 내역</button>
+    <button data-goto="pCust"><b>🔍</b>손님</button>
+    <button data-goto="pPromo"><b>🔥</b>이벤트</button>
+    <button data-goto="pSet"><b>⚙️</b>설정</button>
+  </nav>
+</section>
+
+<!-- 입력 시트 -->
+<div class="modal" id="modal"><div class="sheet">
+  <h4 id="mT"></h4>
+  <input class="inp num" id="mA" inputmode="numeric" autocomplete="off">
+  <input class="inp" id="mB" autocomplete="off">
+  <div class="row2"><button class="btn ghost" id="mNo">취소</button><button class="btn org" id="mYes">확인</button></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+<div class="busy" id="busy"></div>
+
+<script>
+const SUPABASE_URL = "https://qpdlxmtjdcxonjekqkub.supabase.co";
+const SUPABASE_KEY = "sb_publishable_SP9izQg-aRetVbqrXAjUdQ_nf31pABW";
+const APP_VERSION = { code: 4, name: "1.3" };
+
+const $ = id => document.getElementById(id);
+const won = n => Number(n||0).toLocaleString("ko-KR");
+const mName = m => m==="cash" ? "현금" : m==="takeout" ? "포장" : m==="adjust" ? "조정" : "카드";
+const fmtPhone = p => { const d=String(p||"").replace(/\D/g,""); return d.length===11 ? `${d.slice(0,3)}-${d.slice(3,7)}-${d.slice(7)}` : d; };
+const IC = { card:"💳", cash:"💵", takeout:"🥡", adjust:"🎁" };
+const ERR = { NETWORK:"인터넷 연결을 확인해주세요", PIN_WRONG:"PIN이 틀렸어요", PIN_LOCKED:"PIN 5회 오류 — 10분 뒤 다시",
+  NOT_FOUND:"등록되지 않은 번호예요", NOTHING:"이미 취소됐어요", NEGATIVE:"잔액이 음수가 돼서 안 돼요", BAD_PIN:"PIN은 숫자 4~8자리",
+  BAD_PHONE:"번호를 다시 확인해주세요", PAST:"이미 지난 시간이에요", NO_FUNC:"서버 설정이 아직 안 됐어요" };
+let PIN = "";
+let busyN = 0;
+
+function toast(t){ const e=$("toast"); e.textContent=t; e.classList.add("on"); clearTimeout(e._t); e._t=setTimeout(()=>e.classList.remove("on"),2400); }
+async function rpc(fn, args){
+  busyN++; $("busy").classList.add("on");
+  try{
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, { method:"POST",
+      headers:{ apikey:SUPABASE_KEY, Authorization:`Bearer ${SUPABASE_KEY}`, "Content-Type":"application/json" }, body: JSON.stringify(args||{}) });
+    if(r.status===404) return { ok:false, error:"NO_FUNC" };
+    if(!r.ok) throw 0;
+    return await r.json();
+  }catch(e){ return { ok:false, error:"NETWORK" }; }
+  finally{ if(--busyN<=0){ busyN=0; $("busy").classList.remove("on"); } }
+}
+// 관리 함수: PIN이 틀리거나 잠기면 잠금 화면으로
+async function arpc(fn, args){
+  const r = await rpc(fn, Object.assign({ p_pin:PIN }, args||{}));
+  if(r.error==="PIN_WRONG" || r.error==="PIN_LOCKED"){ toast(ERR[r.error]); lock(true); }
+  else if(!r.ok) toast(ERR[r.error] || "오류");
+  return r;
+}
+// 한국 날짜 (back 일 전)
+const kst = (back=0) => { const t = new Date(Date.now() - back*864e5 + (9*60 + new Date().getTimezoneOffset())*6e4);
+  return { y:t.getFullYear(), m:t.getMonth()+1, d:t.getDate(), w:t.getDay(),
+    s:`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}` }; };
+const weekStart = () => kst((kst().w + 6) % 7).s;      // 이번 주 월요일
+const monthStart = () => kst(kst().d - 1).s;
+
+/* ---------- 잠금 ---------- */
+let buf = "";
+["1","2","3","4","5","6","7","8","9","지움","0","⌫"].forEach(k=>{
+  const b=document.createElement("button"); b.textContent=k; if(k.length>1) b.className="fn";
+  b.onclick=()=>{ if(k==="⌫") buf=buf.slice(0,-1); else if(k==="지움") buf=""; else if(buf.length<8) buf+=k; renderDots(); };
+  $("keys").appendChild(b);
+});
+function renderDots(){ $("dots").innerHTML = Array.from({length:Math.max(4,buf.length)},(_,i)=>`<i class="${i<buf.length?'f':''}"></i>`).join(""); $("login").disabled = buf.length<4; }
+$("login").onclick = async ()=>{
+  const r = await rpc("point_admin_recent", { p_pin:buf });
+  if(!r.ok){ toast(ERR[r.error]||"오류"); buf=""; renderDots(); return; }
+  PIN = buf; buf = ""; renderDots();
+  if($("remember").checked) localStorage.setItem("pin", PIN); else localStorage.removeItem("pin");
+  unlock(r);
+};
+function lock(forget){
+  PIN = ""; if(forget) localStorage.removeItem("pin");
+  $("app").classList.add("hide"); $("lock").classList.remove("hide"); renderDots();
+}
+function unlock(first){ $("lock").classList.add("hide"); $("app").classList.remove("hide"); go("pHome", first); }
+
+/* ---------- 탭 ---------- */
+const TITLES = { pHome:"홈", pHist:"전체 적립 내역", pCust:"손님 조회", pPromo:"🔥 이벤트", pSet:"설정" };
+let cur = "pHome";
+function go(id, data){
+  cur = id;
+  document.querySelectorAll(".page").forEach(p=>p.classList.toggle("on", p.id===id));
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.goto===id));
+  $("hTitle").firstChild.textContent = TITLES[id];
+  $("main").scrollTop = 0;
+  load(id, data);
+}
+document.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>go(b.dataset.goto));
+$("refresh").onclick = ()=>load(cur);
+function load(id, data){
+  if(id==="pHome") loadHome(data);
+  else if(id==="pHist") loadHist(true);
+  else if(id==="pPromo") loadPromos();
+  else if(id==="pSet") loadSet();
+  else if(id==="pCust" && cPhone) lookup(cPhone);
+}
+
+/* ---------- 줄 하나 그리기 ---------- */
+function rowHTML(x, withCancel){
+  const adj = x.method==="adjust";
+  const title = adj ? `포인트 ${x.earned?"지급":"차감"}${x.memo?` · ${x.memo}`:""}` : `${mName(x.method)} ${won(x.amount)}원`;
+  const pts = [x.earned?`<span class="pl">+${won(x.earned)}P</span>`:"", x.used?`<span class="mi">−${won(x.used)}P</span>`:""].filter(Boolean).join("<br>") || "0P";
+  const who = x.phone ? `<span class="ph">📞 ${fmtPhone(x.phone)}</span>` : x.last4 ? `<span class="ph">****-${x.last4}</span>` : "";
+  return `<div class="row ${x.cancelled?"cx":""}"><div class="ic">${IC[x.method]||"P"}</div>
+    <div class="d">${title}${who}<span>${x.at}${x.cancelled?" · 취소됨":""}</span></div>
+    <div class="p">${pts}</div>${withCancel && !x.cancelled && x.id ? `<button class="cb" data-c="${x.id}">취소</button>` : ""}</div>`;
+}
+function bindCancel(el, after){
+  el.querySelectorAll("[data-c]").forEach(b=>b.onclick=async ()=>{
+    if(!b._arm){ b._arm=true; b.classList.add("arm"); b.textContent="한번 더"; setTimeout(()=>{ b._arm=false; b.classList.remove("arm"); b.textContent="취소"; },3000); return; }
+    const r = await arpc("point_cancel", { p_txn:+b.dataset.c });
+    if(r.ok){ toast(`취소했어요 — 그 손님 잔액 ${won(r.balance)}P`); after(); }
+  });
+}
+
+/* ---------- 홈 ---------- */
+async function loadHome(first){
+  const r = first && first.today ? first : await arpc("point_admin_recent");
+  if(!r.ok) return;
+  const t = r.today;
+  $("tEarn").innerHTML = `${won(t.earned)}<small>P</small>`;
+  $("tCnt").textContent = `${won(t.count)}건`; $("tAmt").textContent = `${won(t.amount)}원`; $("tUsed").textContent = `${won(t.used)}P`;
+  $("recent").innerHTML = r.recent.slice(0,6).map(x=>rowHTML(x,false)).join("") || '<div class="empty">아직 적립이 없어요</div>';
+  const k = kst(); $("hSub").textContent = `${k.m}월 ${k.d}일 (${"일월화수목금토"[k.w]})`;
+  const [w, m, rules] = await Promise.all([
+    arpc("point_admin_history", { p_from:weekStart(), p_to:k.s, p_offset:0 }),
+    arpc("point_admin_history", { p_from:monthStart(), p_to:k.s, p_offset:0 }),
+    rpc("point_rules") ]);
+  if(w.ok){ $("wEarn").textContent=`${won(w.sum.earned)}P`; $("wAmt").textContent=`${won(w.sum.amount)}원`; $("wCus").textContent=`${won(w.sum.customers)}명`; }
+  if(m.ok){ $("mEarn").textContent=`${won(m.sum.earned)}P`; $("mAmt").textContent=`${won(m.sum.amount)}원`; $("mCus").textContent=`${won(m.sum.customers)}명`; }
+  if(rules && rules.card_rate!=null){ RULES = rules; $("tPromo").textContent = rules.promo ? `🔥 ${rules.promo.multiplier}배 ~${rules.promo.ends}` : "없음"; }
+}
+
+/* ---------- 전체 내역 ---------- */
+let per = "0", hItems = [], hTotal = 0;
+document.querySelectorAll("#per button").forEach(b=>b.onclick=()=>{ per=b.dataset.p;
+  document.querySelectorAll("#per button").forEach(x=>x.classList.toggle("on", x===b)); loadHist(true); });
+function range(){
+  const today = kst().s;
+  if(per==="all") return [null, null];
+  if(per==="1") return [kst(1).s, kst(1).s];
+  if(per==="month") return [monthStart(), today];
+  return [kst(Math.max(0, +per - 1)).s, today];
+}
+async function loadHist(fresh){
+  const [f, t] = range();
+  const r = await arpc("point_admin_history", { p_from:f, p_to:t, p_offset: fresh ? 0 : hItems.length });
+  if(!r.ok) return;
+  hItems = fresh ? r.items : hItems.concat(r.items); hTotal = r.total;
+  const s = r.sum;
+  $("hSum").innerHTML = `<div class="stat hl">적립 포인트<b>${won(s.earned)}P</b></div><div class="stat">사용 포인트<b>${won(s.used)}P</b></div>
+    <div class="stat">적립 건수<b>${won(s.count)}건</b></div><div class="stat">손님<b>${won(s.customers)}명</b></div>
+    <div class="stat" style="grid-column:span 2">적립 대상 매출<b>${won(s.amount)}원</b></div>`;
+  $("hCnt").textContent = `${won(hItems.length)} / ${won(hTotal)}건`;
+  $("hList").innerHTML = hItems.map(x=>rowHTML(x,true)).join("") || '<div class="empty">이 기간엔 내역이 없어요</div>';
+  bindCancel($("hList"), ()=>loadHist(true));
+  const left = hTotal - hItems.length;
+  $("hMore").classList.toggle("hide", left<=0); $("hMore").textContent = `더 보기 (${won(Math.min(100,left))}건)`;
+}
+$("hMore").onclick = ()=>loadHist(false);
+
+/* ---------- 손님 ---------- */
+let cPhone = "";
+$("cIn").oninput = ()=>{ const d=$("cIn").value.replace(/\D/g,"").replace(/^010/,"").slice(0,8);
+  $("cIn").value = d.length>4 ? `${d.slice(0,4)}-${d.slice(4)}` : d; if(d.length===8) $("cIn").blur(); };
+$("cIn").onkeydown = e=>{ if(e.key==="Enter") $("cGo").onclick(); };
+$("cGo").onclick = ()=>{ const d=$("cIn").value.replace(/\D/g,""); if(d.length!==8){ toast("010 뒤 8자리를 입력하세요"); return; } lookup("010"+d); };
+async function lookup(phone){
+  const [a, h] = await Promise.all([ arpc("point_lookup", { p_phone:phone }), rpc("point_history", { p_phone:phone }) ]);
+  if(!a.ok){ $("cOut").innerHTML = `<div class="empty">${ERR[a.error]||"오류"}</div>`; cPhone=""; return; }
+  cPhone = phone;
+  $("cOut").innerHTML = `<div class="card cust num" style="margin-top:12px">
+      <div class="who">${fmtPhone(phone)} 님 · 방문 ${won(a.visits)}회</div>
+      <div class="bal">${won(a.balance)}P</div>
+      <div class="grid2" style="margin-top:8px"><div class="stat">총 적립<b>${won(h.total_earned)}P</b></div><div class="stat">총 사용<b>${won(h.total_used)}P</b></div></div>
+      <div class="acts"><button class="btn org" id="cPlus">+ 포인트 지급</button><button class="btn" id="cMinus">− 포인트 차감</button></div>
+    </div>
+    <h3>이 손님 내역</h3><div class="list num" id="cList">${(h.items||[]).map(x=>rowHTML(x,false)).join("") || '<div class="empty">내역이 없어요</div>'}</div>`;
+  $("cPlus").onclick = ()=>adjust(1); $("cMinus").onclick = ()=>adjust(-1);
+}
+function ask(title, phA, phB, numericB){
+  return new Promise(res=>{
+    $("mT").textContent = title; $("mA").value=""; $("mA").placeholder=phA; $("mB").value=""; $("mB").placeholder=phB||"";
+    $("mB").classList.toggle("hide", !phB); $("mB").inputMode = numericB ? "numeric" : "text";
+    $("modal").classList.add("on"); setTimeout(()=>$("mA").focus(), 50);
+    $("mYes").onclick = ()=>{ $("modal").classList.remove("on"); res([$("mA").value, $("mB").value]); };
+    $("mNo").onclick = ()=>{ $("modal").classList.remove("on"); res(null); };
+  });
+}
+async function adjust(sign){
+  const v = await ask(sign>0 ? "포인트 지급" : "포인트 차감", sign>0 ? "지급할 포인트" : "차감할 포인트", "사유 (예: 앱 오류 보상)");
+  if(!v) return;
+  const n = parseInt(v[0].replace(/\D/g,""),10); if(!n){ toast("포인트를 입력하세요"); return; }
+  const r = await arpc("point_adjust", { p_phone:cPhone, p_delta:sign*n, p_memo:v[1]||"" });
+  if(r.ok){ toast(`${sign>0?"+":"−"}${won(n)}P 완료 — 잔액 ${won(r.balance)}P`); lookup(cPhone); }
+}
+
+/* ---------- 이벤트 ---------- */
+(function initPromo(){
+  for(let i=0;i<14;i++){ const k=kst(-i); $("pDay").add(new Option(`${i===0?"오늘 ":i===1?"내일 ":""}${k.m}/${k.d}(${"일월화수목금토"[k.w]})`, k.s)); }
+  for(let h=0;h<24;h++) $("pFrom").add(new Option(`${h}시부터`, h));
+  for(let h=1;h<=24;h++) $("pTo").add(new Option(`${h}시까지`, h));
+  $("pFrom").value=15; $("pTo").value=17;
+})();
+async function loadPromos(){
+  const r = await arpc("point_promo_list");
+  if(!r.ok) return;
+  $("pInfo").innerHTML = `이벤트 시간엔 적립률이 배수만큼 올라가요 · 📩 문자 동의 고객 <b>${won(r.marketing_count)}명</b>`;
+  const lbl = { live:"진행 중", upcoming:"예정", done:"종료", cancelled:"취소" };
+  $("pList").innerHTML = r.promos.map(x=>`<div class="row ${x.status==="cancelled"?"cx":""}"><div class="ic">🔥</div>
+      <div class="d"><span class="st ${x.status}">${lbl[x.status]}</span>${x.title} · ${x.multiplier}배
+      <span>${x.s} ~ ${x.e}${x.status!=="upcoming"?` · 적립 ${x.txns}건 · ${won(x.earned)}P`:""}</span></div>
+      ${x.status==="live"||x.status==="upcoming" ? `<button class="cb" data-pc="${x.id}">취소</button>` : ""}</div>`).join("") || '<div class="empty">등록된 이벤트가 없어요</div>';
+  $("pList").querySelectorAll("[data-pc]").forEach(b=>b.onclick=async ()=>{
+    if(!b._arm){ b._arm=true; b.classList.add("arm"); b.textContent="한번 더"; setTimeout(()=>{ b._arm=false; b.classList.remove("arm"); b.textContent="취소"; },3000); return; }
+    const c = await arpc("point_promo_cancel", { p_id:+b.dataset.pc });
+    if(c.ok){ toast("이벤트를 취소했어요"); loadPromos(); }
+  });
+}
+$("pAdd").onclick = async ()=>{
+  const r = await arpc("point_promo_add", { p_day:$("pDay").value, p_from:+$("pFrom").value, p_to:+$("pTo").value, p_mult:+$("pMult").value, p_title:$("pTitle").value });
+  if(r.ok){ toast("이벤트를 추가했어요"); $("pTitle").value=""; loadPromos(); }
+};
+
+/* ---------- 설정 ---------- */
+let RULES = null;
+async function loadSet(){
+  if(!RULES){ const r = await rpc("point_rules"); if(r && r.card_rate!=null) RULES = r; }
+  if(RULES) $("ruleCard").innerHTML = `현재 적립률<br><b style="color:var(--ink); font-size:17px">카드 ${RULES.card_rate}% · 현금 ${RULES.cash_rate}% · 포장 ${RULES.takeout_rate ?? 3}%</b><br>
+    ${won(RULES.min_use)}P부터 1,000P 단위 사용 · 1회 최대 ${won(RULES.max_amount)}원`;
+}
+$("mPin").onclick = async ()=>{
+  const v = await ask("PIN 변경", "새 PIN (숫자 4~8자리)", "새 PIN 한 번 더", true);
+  if(!v) return;
+  if(!/^\d{4,8}$/.test(v[0])){ toast(ERR.BAD_PIN); return; }
+  if(v[0]!==v[1]){ toast("두 번 입력한 PIN이 달라요"); return; }
+  const r = await arpc("point_set_pin", { p_new:v[0] });
+  if(r.ok){ PIN = v[0]; if(localStorage.getItem("pin")) localStorage.setItem("pin", PIN); toast("PIN을 바꿨어요 (포스도 새 PIN으로)"); }
+};
+$("mOut").onclick = ()=>lock(true);
+
+/* ---------- PC 웹: 키보드로 PIN 입력 (숫자·Backspace·Enter), Esc로 창 닫기 ---------- */
+document.addEventListener("keydown", e=>{
+  if(e.key==="Escape" && window.onBack){ window.onBack(); return; }
+  if($("lock").classList.contains("hide") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(/^\d$/.test(e.key)){ if(buf.length<8) buf+=e.key; }
+  else if(e.key==="Backspace") buf=buf.slice(0,-1);
+  else if(e.key==="Enter"){ if(!$("login").disabled) $("login").onclick(); e.preventDefault(); return; }
+  else return;
+  e.preventDefault(); renderDots();
+});
+$("ver").textContent = `포인트 관리 v${APP_VERSION.name} (${APP_VERSION.code})`;
+
+/* ---------- 안드로이드 뒤로가기: 홈으로, 홈이면 앱 닫기 ---------- */
+window.onBack = ()=>{
+  if($("modal").classList.contains("on")){ $("modal").classList.remove("on"); return true; }
+  if(!$("app").classList.contains("hide") && cur!=="pHome"){ go("pHome"); return true; }
+  return false;
+};
+
+/* ---------- 앱으로 돌아오면 지금 화면 새로고침 (5초 이상 지났을 때) ---------- */
+let lastLoad = Date.now();
+window.onAppResume = ()=>{ if(PIN && Date.now() - lastLoad > 5000){ lastLoad = Date.now(); load(cur); } };
+
+/* ---------- 시작 ---------- */
+renderDots();
+(async ()=>{
+  const saved = localStorage.getItem("pin");
+  if(!saved) return;
+  const r = await rpc("point_admin_recent", { p_pin:saved });
+  if(r.ok){ PIN = saved; unlock(r); }
+  else if(r.error==="PIN_WRONG"){ localStorage.removeItem("pin"); toast("PIN이 바뀌었어요. 다시 입력해주세요"); }
+  else toast(ERR[r.error]||"오류");
+})();
+</script>
+</body>
+</html>
