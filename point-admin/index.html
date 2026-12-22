@@ -177,7 +177,7 @@
   /* PC 웹: 왼쪽 메뉴 + 넓은 화면 */
   @media (min-width:1000px){
     html,body{background:radial-gradient(circle at 100% 0%, #ffe3c2 0, transparent 35%), var(--cream)}
-    #lock{justify-content:center; padding:40px}
+    #lock{overflow:auto; padding:40px} .lockbox{margin:auto; flex:none}
     .lockbox{display:flex; flex-direction:column; align-items:center; width:440px; background:#fff; border-radius:28px; padding:36px 40px 32px; box-shadow:0 20px 60px rgba(176,72,44,.14)}
     .lockbox .keys{margin-top:0} .lockbox .keys button{background:#fff7f0; box-shadow:none; height:58px}
     .lockbox .keys button:hover{background:#ffe9dc}
