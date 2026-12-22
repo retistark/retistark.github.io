@@ -144,11 +144,29 @@
   /* 잠금 상자: 휴대폰에선 없는 것처럼, PC에선 가운데 카드 */
   .lockbox{display:contents}
 
-  /* 태블릿 폭: 휴대폰 화면을 가운데에 */
+  /* 폴드 펼침·태블릿: 화면을 꽉 채우고 칸을 나란히 */
   @media (min-width:600px) and (max-width:999px){
-    html,body{background:#f1e6da}
-    #lock,#app,nav{left:calc(50% - 240px); right:calc(50% - 240px)}
-    #lock,#app{background:radial-gradient(circle at 90% 0%, #ffe3c2 0, transparent 40%), var(--cream); box-shadow:0 0 40px rgba(120,60,30,.12)}
+    #lock{overflow:auto} .keys{margin-top:0} .brand{margin-top:auto} #login{margin-bottom:auto; flex:none}
+    main{padding-left:20px; padding-right:20px} header{padding-left:22px; padding-right:22px}
+    #hSum{grid-template-columns:repeat(5,1fr)} #hSum .stat{grid-column:auto !important}
+
+    #pHome.on{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:16px; align-items:start}
+    #pHome > .hero{grid-column:1; grid-row:1 / 3; align-self:stretch; margin:0; display:flex; flex-direction:column}
+    #pHome > .hero .big{margin-bottom:auto; padding-bottom:10px}
+    #pHome > h3:first-of-type{grid-column:2; grid-row:1; margin-top:0}
+    #pHome > .grid2{grid-column:2; grid-row:2}
+    #pHome > h3:last-of-type, #pHome > .list{grid-column:1 / -1}
+  }
+  /* 폴드를 가로로 펼친 너비: 내역도 두 줄, 손님·이벤트는 좌우로 */
+  @media (min-width:760px) and (max-width:999px){
+    #recent, #hList{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:28px}
+    #recent .row:nth-last-child(2):nth-child(odd), #hList .row:nth-last-child(2):nth-child(odd){border-bottom:0}
+    .list .empty{grid-column:1 / -1}
+    #cOut{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto 1fr; column-gap:16px; align-items:start}
+    #cOut > .card{grid-column:1; grid-row:1 / 3} #cOut > h3{grid-column:2; grid-row:1} #cOut > .list{grid-column:2; grid-row:2}
+    #cOut > .empty{grid-column:1 / -1}
+    #pPromo.on{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); grid-template-rows:auto 1fr; column-gap:16px; align-items:start}
+    #pPromo > .card{grid-column:1; grid-row:1 / 3; margin:0} #pPromo > .cnt{grid-column:2; grid-row:1} #pPromo > .list{grid-column:2; grid-row:2}
   }
   @media (min-width:600px){
     .modal{justify-content:center; align-items:center}
@@ -364,7 +382,7 @@
 <script>
 const SUPABASE_URL = "https://qpdlxmtjdcxonjekqkub.supabase.co";
 const SUPABASE_KEY = "sb_publishable_SP9izQg-aRetVbqrXAjUdQ_nf31pABW";
-const APP_VERSION = { code: 6, name: "1.5" };
+const APP_VERSION = { code: 7, name: "1.6" };
 
 const $ = id => document.getElementById(id);
 const won = n => Number(n||0).toLocaleString("ko-KR");
