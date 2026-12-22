@@ -30,7 +30,7 @@ body.active #status{opacity:1}
 /* 가만히 있으면 투명 막을 깔아서 커서(마우스 점) 숨김. 마우스를 움직이면 바로 걷혀서 유튜브 조작은 그대로 됨 */
 #cover{position:fixed;inset:0;z-index:25;display:none;cursor:none;background:transparent}
 body.playing.idle #cover{display:block}
-/* 3곡마다 3초씩 보여주는 포인트 적립 안내 */
+/* 3곡마다 5초씩 보여주는 포인트 적립 안내 */
 #ad{position:fixed;inset:0;z-index:35;display:none;align-items:center;justify-content:center;background:#000}
 #ad img{width:100%;height:100%;object-fit:contain}
 #btnSound{display:none;position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:40;font-size:34px;padding:24px 40px;box-shadow:0 0 0 6px rgba(255,255,255,.3)}
@@ -63,7 +63,7 @@ body.playing.idle #cover{display:block}
 <script>
 {
 const $ = id => document.getElementById(id);
-const VER = '18'; // 고칠 때마다 1씩 올리기 (열려 있는 화면이 새 버전을 알아서 불러옴)
+const VER = '19'; // 고칠 때마다 1씩 올리기 (열려 있는 화면이 새 버전을 알아서 불러옴)
 const store = {
   get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } },
   set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} }
@@ -183,8 +183,8 @@ async function playCurrent(){
   status((pos + 1) + ' / ' + order.length + '곡');
 }
 
-// 3곡마다 한 번씩 포인트 적립 안내 사진을 3초 보여주고 다음 곡으로
-const AD_EVERY = 3, AD_MS = 3000;
+// 3곡마다 한 번씩 포인트 적립 안내 사진을 5초 보여주고 다음 곡으로
+const AD_EVERY = 3, AD_MS = 5000;
 let songCount = 0, adShowing = false;
 function showAd(){
   adShowing = true;
