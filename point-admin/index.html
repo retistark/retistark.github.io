@@ -382,7 +382,7 @@
 <script>
 const SUPABASE_URL = "https://qpdlxmtjdcxonjekqkub.supabase.co";
 const SUPABASE_KEY = "sb_publishable_SP9izQg-aRetVbqrXAjUdQ_nf31pABW";
-const APP_VERSION = { code: 7, name: "1.6" };
+const APP_VERSION = { code: 8, name: "1.7" };
 
 const $ = id => document.getElementById(id);
 const won = n => Number(n||0).toLocaleString("ko-KR");
@@ -568,9 +568,13 @@ async function earn(phone, amount, method){
   }
   $("eOut").innerHTML = `<div class="card done num"><div class="who">✅ ${r.multiplier>1?`🔥 ${r.multiplier}배 이벤트 · `:""}적립 완료</div>
     <div class="big">+${won(r.earned)}P</div>
-    <div class="who">${fmtPhone(phone)} 님 · ${mName(method)} ${won(amount)}원<br>보유 포인트 <b>${won(r.balance)}P</b></div></div>`;
+    <div class="who">${fmtPhone(phone)} 님 · ${mName(method)} ${won(amount)}원<br>보유 포인트 <b>${won(r.balance)}P</b></div><div class="who" id="eTalk">💬 알림톡 요청 중…</div></div>`;
   $("eAmt").value = ""; $("ePhone").value = ""; eMethod = null;
   $("main").scrollTop = $("main").scrollHeight;   // 휴대폰: 결과가 아래 메뉴에 가리지 않게
+  // 알림톡: 가게 인터넷에서만 발송돼서 서버에 줄 세우면 포스 PC(notify.ps1)가 가져가서 보냄
+  const talk = $("eTalk"), n = await rpc("point_notify_add", { p_pin:PIN, p_phone:phone });
+  talk.textContent = !n.ok ? `⚠ 알림톡은 못 보내요 (${ERR[n.error]||"오류"})`
+    : n.alive ? "💬 알림톡을 곧 보내요" : "⚠ 포스 PC가 꺼져 있어요 — 오늘 안에 켜지면 알림톡이 가요";
 }
 
 /* ---------- 전체 내역 ---------- */
