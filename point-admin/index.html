@@ -45,7 +45,7 @@
   .icon{display:flex; align-items:center; justify-content:center} .icon:active{transform:rotate(90deg)}
   main{flex:1; overflow:auto; padding:4px 16px calc(var(--bot) + 90px)}
   .page{display:none} .page.on{display:block}
-  nav{position:fixed; left:0; right:0; bottom:0; display:grid; grid-template-columns:repeat(5,1fr); background:#fff;
+  nav{position:fixed; left:0; right:0; bottom:0; display:grid; grid-template-columns:repeat(6,1fr); background:#fff;
     box-shadow:0 -4px 18px rgba(176,72,44,.10); padding:6px 4px calc(var(--bot) + 6px); border-radius:22px 22px 0 0}
   nav button{background:none; padding:6px 0; font-size:12px; font-weight:800; color:#b09a8c; display:flex; flex-direction:column; align-items:center; gap:2px}
   nav button b{font-size:21px; filter:grayscale(1); opacity:.6}
@@ -107,6 +107,23 @@
 
   .menu .row{cursor:pointer} .menu .row .d{font-size:16px}
   .ver{text-align:center; color:#c8b8ab; font-size:12px; margin-top:16px}
+
+  /* 적립하기 */
+  .lb{font-size:13px; font-weight:800; color:var(--mute); margin:16px 2px 7px} .lb:first-child{margin-top:0}
+  .meth{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+  .meth button{background:#fff; border:2px solid var(--line); border-radius:14px; padding:11px 0; font-size:16px; font-weight:900}
+  .meth button small{display:block; font-size:12px; font-weight:700; color:var(--mute); margin-top:2px}
+  .meth button.on{border-color:var(--red); background:#fff1e4; color:var(--red)} .meth button.on small{color:var(--red)}
+  #pEarn .inp{width:100%; font-size:22px}
+  .quick{display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:8px}
+  .quick button{background:#fff1e4; border-radius:11px; padding:10px 0; font-size:14px; font-weight:800}
+  .prev{text-align:center; margin:16px 0 12px; color:var(--mute); font-weight:700; font-size:15px} .prev b{color:var(--red); font-size:20px}
+  #eGo{max-width:none}
+  .done{text-align:center} .done .big{font-size:40px; font-weight:900; color:var(--red); letter-spacing:-.04em}
+  .done .who{color:var(--mute); font-weight:700; line-height:1.6} .done .who b{color:var(--ink)}
+  .cfm{line-height:1.7; font-size:15px; color:var(--mute); margin-bottom:14px}
+  .cfm b{color:var(--ink)} .cfm .n{display:block; font-size:26px; font-weight:900; color:var(--ink); letter-spacing:-.02em}
+  .cfm label{display:flex; gap:8px; align-items:center; margin-top:10px; color:var(--ink); font-weight:700} .cfm input{width:20px; height:20px; flex:none; accent-color:var(--red)}
 
   /* 모달 */
   .modal{position:fixed; inset:0; background:rgba(42,30,23,.5); display:none; align-items:flex-end; z-index:20}
@@ -199,6 +216,11 @@
     #pPromo > .cnt{grid-column:2; grid-row:1; margin-top:2px}
     #pPromo > .list{grid-column:2; grid-row:2}
 
+    /* 적립: 왼쪽 입력, 오른쪽 결과 */
+    #pEarn.on{display:grid; grid-template-columns:480px minmax(0,1fr); column-gap:22px; align-items:start}
+    #pEarn > .card{padding:24px}
+    .meth button:hover,.quick button:hover{background:#ffe9dc}
+
     #pSet{max-width:640px}
   }
 </style>
@@ -246,6 +268,24 @@
       </div>
       <h3>최근 적립 <button data-goto="pHist">전체 보기 ›</button></h3>
       <div class="list num" id="recent"></div>
+    </div>
+
+    <!-- 적립하기 -->
+    <div class="page" id="pEarn">
+      <div class="card num">
+        <div class="lb">결제수단</div>
+        <div class="meth" id="eMeth">
+          <button data-m="card">💳 카드<small></small></button><button data-m="cash">💵 현금<small></small></button><button data-m="takeout">🥡 포장<small></small></button>
+        </div>
+        <div class="lb">결제 금액</div>
+        <input class="inp" id="eAmt" inputmode="numeric" placeholder="0원" autocomplete="off">
+        <div class="quick" id="eQuick"></div>
+        <div class="lb">손님 휴대폰 번호</div>
+        <input class="inp" id="ePhone" inputmode="numeric" maxlength="13" placeholder="010 뒤 8자리" autocomplete="off">
+        <div class="prev" id="ePrev"></div>
+        <button class="go" id="eGo" disabled>적립하기</button>
+      </div>
+      <div id="eOut"></div>
     </div>
 
     <!-- 전체 내역 -->
@@ -296,6 +336,7 @@
   </main>
   <nav id="nav">
     <button data-goto="pHome" class="on"><b>🏠</b>홈</button>
+    <button data-goto="pEarn"><b>➕</b>적립</button>
     <button data-goto="pHist"><b>📜</b>전체 내역</button>
     <button data-goto="pCust"><b>🔍</b>손님</button>
     <button data-goto="pPromo"><b>🔥</b>이벤트</button>
@@ -311,13 +352,19 @@
   <div class="row2"><button class="btn ghost" id="mNo">취소</button><button class="btn org" id="mYes">확인</button></div>
 </div></div>
 
+<!-- 확인 시트 -->
+<div class="modal" id="cfm"><div class="sheet">
+  <h4 id="fT"></h4><div class="cfm num" id="fB"></div>
+  <div class="row2"><button class="btn ghost" id="fNo">취소</button><button class="btn org" id="fYes"></button></div>
+</div></div>
+
 <div class="toast" id="toast"></div>
 <div class="busy" id="busy"></div>
 
 <script>
 const SUPABASE_URL = "https://qpdlxmtjdcxonjekqkub.supabase.co";
 const SUPABASE_KEY = "sb_publishable_SP9izQg-aRetVbqrXAjUdQ_nf31pABW";
-const APP_VERSION = { code: 5, name: "1.4" };
+const APP_VERSION = { code: 6, name: "1.5" };
 
 const $ = id => document.getElementById(id);
 const won = n => Number(n||0).toLocaleString("ko-KR");
@@ -326,7 +373,8 @@ const fmtPhone = p => { const d=String(p||"").replace(/\D/g,""); return d.length
 const IC = { card:"💳", cash:"💵", takeout:"🥡", adjust:"🎁" };
 const ERR = { NETWORK:"인터넷 연결을 확인해주세요", PIN_WRONG:"PIN이 틀렸어요", PIN_LOCKED:"PIN 5회 오류 — 10분 뒤 다시",
   NOT_FOUND:"등록되지 않은 번호예요", NOTHING:"이미 취소됐어요", NEGATIVE:"잔액이 음수가 돼서 안 돼요", BAD_PIN:"PIN은 숫자 4~8자리",
-  BAD_PHONE:"번호를 다시 확인해주세요", PAST:"이미 지난 시간이에요", NO_FUNC:"서버 설정이 아직 안 됐어요" };
+  BAD_PHONE:"번호를 다시 확인해주세요", PAST:"이미 지난 시간이에요", BAD_AMOUNT:"금액을 확인해주세요", BAD_METHOD:"결제수단을 골라주세요",
+  DUPLICATE:"방금 같은 금액이 적립됐어요 (중복)", NEED_CONSENT:"손님 동의가 필요해요", NO_FUNC:"서버 설정이 아직 안 됐어요" };
 let PIN = "";
 let busyN = 0;
 
@@ -378,7 +426,7 @@ function lock(forget){
 function unlock(first){ $("lock").classList.add("hide"); $("app").classList.remove("hide"); go("pHome", first); }
 
 /* ---------- 탭 ---------- */
-const TITLES = { pHome:"홈", pHist:"전체 적립 내역", pCust:"손님 조회", pPromo:"🔥 이벤트", pSet:"설정" };
+const TITLES = { pHome:"홈", pEarn:"적립하기", pHist:"전체 적립 내역", pCust:"손님 조회", pPromo:"🔥 이벤트", pSet:"설정" };
 let cur = "pHome";
 function go(id, data){
   cur = id;
@@ -393,6 +441,7 @@ $("refresh").onclick = ()=>load(cur);
 function load(id, data){
   if(id==="pHome") loadHome(data);
   else if(id==="pHist") loadHist(true);
+  else if(id==="pEarn") loadEarn();
   else if(id==="pPromo") loadPromos();
   else if(id==="pSet") loadSet();
   else if(id==="pCust" && cPhone) lookup(cPhone);
@@ -432,6 +481,78 @@ async function loadHome(first){
   if(w.ok){ $("wEarn").textContent=`${won(w.sum.earned)}P`; $("wAmt").textContent=`${won(w.sum.amount)}원`; $("wCus").textContent=`${won(w.sum.customers)}명`; }
   if(m.ok){ $("mEarn").textContent=`${won(m.sum.earned)}P`; $("mAmt").textContent=`${won(m.sum.amount)}원`; $("mCus").textContent=`${won(m.sum.customers)}명`; }
   if(rules && rules.card_rate!=null){ RULES = rules; $("tPromo").textContent = rules.promo ? `🔥 ${rules.promo.multiplier}배 ~${rules.promo.ends}` : "없음"; }
+}
+
+/* ---------- 적립하기 (포스와 같은 서버 함수: point_check → point_commit) ---------- */
+let eMethod = null, eBusy = false;
+const digitsOf = id => $(id).value.replace(/\D/g,"");
+// 010까지 붙여 넣어도 뒤 8자리만 남김
+const phone8 = v => { let d=v.replace(/\D/g,""); if(d.length>8 || d==="010") d=d.replace(/^010/,""); d=d.slice(0,8); return d.length>4 ? `${d.slice(0,4)}-${d.slice(4)}` : d; };
+const eMult = ()=> (RULES && RULES.promo && +RULES.promo.multiplier) || 1;
+const eRate = m => +((m==="cash" ? RULES.cash_rate : m==="takeout" ? (RULES.takeout_rate ?? 3) : RULES.card_rate) * eMult()).toFixed(1);
+async function loadEarn(){
+  const r = await rpc("point_rules");
+  if(r && r.card_rate!=null) RULES = r; else if(!RULES) toast(ERR[r && r.error] || "오류");
+  renderEarn();
+}
+function renderEarn(){
+  const n = +digitsOf("eAmt"), max = RULES ? RULES.max_amount : 0;
+  $("eAmt").value = n ? won(n) : "";
+  document.querySelectorAll("#eMeth button").forEach(b=>{ b.classList.toggle("on", b.dataset.m===eMethod);
+    b.querySelector("small").textContent = RULES ? `${eRate(b.dataset.m)}%` : "-"; });
+  $("eGo").disabled = eBusy || !(RULES && eMethod && n>=100 && n<=max && digitsOf("ePhone").length===8);
+  $("ePrev").innerHTML = !RULES ? "적립률을 불러오는 중이에요"
+    : n>max ? `1회 최대 ${won(max)}원까지`
+    : !eMethod || !n ? "결제수단과 금액을 넣어주세요"
+    : n<100 ? "100원부터 적립돼요"
+    : `${eMult()>1?`🔥 ${eMult()}배 · `:""}${eRate(eMethod)}% → <b>${won(Math.floor(n*eRate(eMethod)/100))}P</b> 적립 예정`;
+}
+document.querySelectorAll("#eMeth button").forEach(b=>b.onclick=()=>{ eMethod=b.dataset.m; renderEarn(); });
+[["+1만",10000],["+5천",5000],["+1천",1000],["+100",100],["지움",0]].forEach(([t,v])=>{
+  const b=document.createElement("button"); b.textContent=t;
+  b.onclick=()=>{ $("eAmt").value = v ? String(+digitsOf("eAmt")+v) : ""; renderEarn(); };
+  $("eQuick").appendChild(b);
+});
+$("eAmt").oninput = ()=>{ $("eAmt").value = digitsOf("eAmt").slice(0,7); renderEarn(); };
+$("eAmt").onkeydown = e=>{ if(e.key==="Enter") $("ePhone").focus(); };
+$("ePhone").oninput = ()=>{ $("ePhone").value = phone8($("ePhone").value); if(digitsOf("ePhone").length===8 && matchMedia("(pointer:coarse)").matches) $("ePhone").blur(); renderEarn(); };
+$("ePhone").onkeydown = e=>{ if(e.key==="Enter" && !$("eGo").disabled){ e.preventDefault(); $("ePhone").blur(); $("eGo").onclick(); } };
+
+let fDone = null;
+function closeCfm(v){ $("cfm").classList.remove("on"); const f=fDone; fDone=null; if(f) f(v); }
+function confirmSheet(title, body, yes){
+  return new Promise(res=>{ fDone=res; $("fT").textContent=title; $("fB").innerHTML=body; $("fYes").textContent=yes; $("cfm").classList.add("on"); });
+}
+$("fNo").onclick = ()=>closeCfm(false); $("fYes").onclick = ()=>closeCfm(true);
+
+$("eGo").onclick = async ()=>{
+  if(eBusy) return;
+  eBusy = true; $("eOut").innerHTML = ""; renderEarn();
+  try{ await earn("010"+digitsOf("ePhone"), +digitsOf("eAmt"), eMethod); }
+  finally{ eBusy = false; renderEarn(); }
+};
+async function earn(phone, amount, method){
+  if(!await confirmSheet("이대로 적립할까요?", `<b class="n">${fmtPhone(phone)}</b>${mName(method)} <b>${won(amount)}원</b> · <b>${won(Math.floor(amount*eRate(method)/100))}P</b> 적립`, "적립하기")) return;
+  let c = await rpc("point_check", { p_phone:phone, p_agree:false, p_marketing:false });
+  if(c.error==="NEED_CONSENT"){   // 처음 온 손님: 동의를 받아야 등록됨
+    const yes = await confirmSheet("처음 오신 손님이에요", `손님께 <b>개인정보 수집·이용 동의</b>를 받아주세요.<br>
+      · 수집 항목: 휴대폰 번호<br>· 이용 목적: 포인트 적립·사용 및 내역 안내<br>· 보유 기간: 마지막 이용일로부터 1년 (요청 시 즉시 삭제)<br>· 동의하지 않으면 적립만 안 되고 다른 불이익은 없어요
+      <label><input type="checkbox" id="fMk"> [선택] 이벤트·할인 문자(광고)도 받겠다고 하셨어요</label>`, "손님이 동의했어요");
+    if(!yes) return;
+    c = await rpc("point_check", { p_phone:phone, p_agree:true, p_marketing:$("fMk").checked });
+  }
+  if(!c.ok){ toast(ERR[c.error]||"오류"); return; }
+  const r = await rpc("point_commit", { p_phone:phone, p_amount:amount, p_method:method, p_use:0 });
+  if(!r.ok){
+    // 응답만 못 받은 것일 수 있어서, 다시 누르기 전에 내역부터 보게 함
+    if(r.error==="NETWORK") $("eOut").innerHTML = `<div class="card done"><div class="who"><b>적립됐는지 확인하지 못했어요</b><br>「전체 내역」에서 들어갔는지 먼저 봐주세요</div></div>`;
+    toast(ERR[r.error]||"오류"); return;
+  }
+  $("eOut").innerHTML = `<div class="card done num"><div class="who">✅ ${r.multiplier>1?`🔥 ${r.multiplier}배 이벤트 · `:""}적립 완료</div>
+    <div class="big">+${won(r.earned)}P</div>
+    <div class="who">${fmtPhone(phone)} 님 · ${mName(method)} ${won(amount)}원<br>보유 포인트 <b>${won(r.balance)}P</b></div></div>`;
+  $("eAmt").value = ""; $("ePhone").value = ""; eMethod = null;
+  $("main").scrollTop = $("main").scrollHeight;   // 휴대폰: 결과가 아래 메뉴에 가리지 않게
 }
 
 /* ---------- 전체 내역 ---------- */
@@ -556,6 +677,7 @@ $("ver").textContent = `포인트 관리 v${APP_VERSION.name} (${APP_VERSION.cod
 
 /* ---------- 안드로이드 뒤로가기: 홈으로, 홈이면 앱 닫기 ---------- */
 window.onBack = ()=>{
+  if($("cfm").classList.contains("on")){ closeCfm(false); return true; }
   if($("modal").classList.contains("on")){ $("modal").classList.remove("on"); return true; }
   if(!$("app").classList.contains("hide") && cur!=="pHome"){ go("pHome"); return true; }
   return false;
