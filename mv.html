@@ -51,7 +51,7 @@ body.playing.idle #cover{display:block}
   </div>
 </div>
 
-<div id="ad"><img src="point.jpg?v=5" alt="포인트 적립 안내"></div>
+<div id="ad"><img src="point.jpg" alt="포인트 적립 안내"></div>
 <div id="cover"></div>
 <div id="status"></div>
 <button id="btnSound">🔊 소리 켜기</button>
@@ -63,7 +63,7 @@ body.playing.idle #cover{display:block}
 <script>
 {
 const $ = id => document.getElementById(id);
-const VER = '20'; // 고칠 때마다 1씩 올리기 (열려 있는 화면이 새 버전을 알아서 불러옴)
+// 예전 화면(버전 번호 방식)이 이 페이지로 넘어오게 남겨 둔 표시. 이제 고칠 필요 없음: const VER = '21'
 const store = {
   get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } },
   set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} }
@@ -332,18 +332,49 @@ function showControls(){
 // 영상(유튜브 화면)을 만지면 이 페이지는 포커스를 잃음 → 그걸 신호로 버튼 표시
 window.addEventListener('blur', () => { if (document.body.classList.contains('playing')) showControls(); });
 
-// 새 버전이 올라오면 새로고침 없이 알아서 새 화면으로 (5분마다 확인, 캐시 무시)
-async function checkUpdate(){
+// 5분마다 확인해서 바뀐 게 있으면 알아서 반영 (버전 번호 안 올려도 됨)
+// - 안내 사진(point.jpg)이 바뀌면 → 노래 끊김 없이 사진만 교체
+// - 이 페이지 내용이 바뀌면 → 새로고침 (주소의 v= 에 내용 지문을 넣어 어떤 내용을 보고 있는지 구분)
+function fingerprint(bytes){
+  let h = 0x811c9dc5;
+  for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 0x01000193);
+  return (h >>> 0).toString(16) + '-' + bytes.length.toString(16);
+}
+let adPrint = null, adUrl = null;
+async function checkAd(){
   try{
-    const r = await fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' });
-    const m = (await r.text()).match(/const VER = '(\d+)'/);
-    if (m && m[1] !== VER){
-      if (started) store.set('mv_autostart_once', '1');
-      const q = new URLSearchParams(location.search); q.set('v', m[1]);
-      location.replace(location.pathname + '?' + q);
-    }
+    const r = await fetch('point.jpg', { cache: 'no-cache' });   // 안 바뀌었으면 다시 내려받지 않음
+    if (!r.ok) return;
+    const buf = await r.arrayBuffer(), p = fingerprint(new Uint8Array(buf));
+    if (p === adPrint) return;
+    const url = URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' }));
+    const test = new Image();
+    test.onload = () => {
+      $('ad').querySelector('img').src = url;
+      if (adUrl) URL.revokeObjectURL(adUrl);
+      adUrl = url; adPrint = p;
+    };
+    test.onerror = () => URL.revokeObjectURL(url);   // 깨진 사진이면 쓰던 사진 유지
+    test.src = url;
   }catch(e){}
 }
+async function checkPage(){
+  try{
+    const r = await fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const buf = await r.arrayBuffer(), bytes = new Uint8Array(buf);
+    if (!new TextDecoder().decode(bytes).includes('id="player"')) return;   // 엉뚱한 페이지(와이파이 로그인 등)면 무시
+    const p = fingerprint(bytes), q = new URLSearchParams(location.search);
+    if (q.get('v') === p) return;
+    // 서버에 새 내용이 퍼지는 동안 연달아 새로고침하지 않게 4분 간격 두기
+    if (Date.now() - (+store.get('mv_reload_at') || 0) < 4 * 60 * 1000) return;
+    store.set('mv_reload_at', String(Date.now()));
+    if (started) store.set('mv_autostart_once', '1');
+    q.set('v', p);
+    location.replace(location.pathname + '?' + q);
+  }catch(e){}
+}
+function checkUpdate(){ checkAd(); checkPage(); }
 checkUpdate();
 setInterval(checkUpdate, 5 * 60 * 1000);
 
