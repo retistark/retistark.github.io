@@ -111,7 +111,7 @@
 
   /* 적립하기 */
   .lb{font-size:13px; font-weight:800; color:var(--mute); margin:16px 2px 7px} .lb:first-child{margin-top:0}
-  .meth{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+  .meth{display:grid; grid-template-columns:repeat(2,1fr); gap:8px}
   .meth button{background:#fff; border:2px solid var(--line); border-radius:14px; padding:11px 0; font-size:16px; font-weight:900}
   .meth button small{display:block; font-size:12px; font-weight:700; color:var(--mute); margin-top:2px}
   .meth button.on{border-color:var(--red); background:#fff1e4; color:var(--red)} .meth button.on small{color:var(--red)}
@@ -292,9 +292,9 @@
     <!-- 적립하기 -->
     <div class="page" id="pEarn">
       <div class="card num">
-        <div class="lb">결제수단</div>
+        <div class="lb">홀 / 포장</div>
         <div class="meth" id="eMeth">
-          <button data-m="card">💳 카드<small></small></button><button data-m="cash">💵 현금<small></small></button><button data-m="takeout">🥡 포장<small></small></button>
+          <button data-m="hall">🍲 홀<small></small></button><button data-m="takeout">🥡 포장<small></small></button>
         </div>
         <div class="lb">결제 금액</div>
         <input class="inp" id="eAmt" inputmode="numeric" placeholder="0원" autocomplete="off">
@@ -387,12 +387,12 @@ const APP_VERSION = { code: 8, name: "1.7" };
 
 const $ = id => document.getElementById(id);
 const won = n => Number(n||0).toLocaleString("ko-KR");
-const mName = m => m==="cash" ? "현금" : m==="takeout" ? "포장" : m==="adjust" ? "조정" : "카드";
+const mName = m => m==="hall" ? "홀" : m==="cash" ? "현금" : m==="takeout" ? "포장" : m==="adjust" ? "조정" : "카드";
 const fmtPhone = p => { const d=String(p||"").replace(/\D/g,""); return d.length===11 ? `${d.slice(0,3)}-${d.slice(3,7)}-${d.slice(7)}` : d; };
-const IC = { card:"💳", cash:"💵", takeout:"🥡", adjust:"🎁" };
+const IC = { hall:"🍲", card:"💳", cash:"💵", takeout:"🥡", adjust:"🎁" };
 const ERR = { NETWORK:"인터넷 연결을 확인해주세요", PIN_WRONG:"PIN이 틀렸어요", PIN_LOCKED:"PIN 5회 오류 — 10분 뒤 다시",
   NOT_FOUND:"등록되지 않은 번호예요", NOTHING:"이미 취소됐어요", NEGATIVE:"잔액이 음수가 돼서 안 돼요", BAD_PIN:"PIN은 숫자 4~8자리",
-  BAD_PHONE:"번호를 다시 확인해주세요", PAST:"이미 지난 시간이에요", BAD_AMOUNT:"금액을 확인해주세요", BAD_METHOD:"결제수단을 골라주세요",
+  BAD_PHONE:"번호를 다시 확인해주세요", PAST:"이미 지난 시간이에요", BAD_AMOUNT:"금액을 확인해주세요", BAD_METHOD:"홀 / 포장을 골라주세요",
   DUPLICATE:"방금 같은 금액이 적립됐어요 (중복)", NEED_CONSENT:"손님 동의가 필요해요", NO_FUNC:"서버 설정이 아직 안 됐어요" };
 let PIN = "";
 let busyN = 0;
@@ -508,7 +508,7 @@ const digitsOf = id => $(id).value.replace(/\D/g,"");
 // 010까지 붙여 넣어도 뒤 8자리만 남김
 const phone8 = v => { let d=v.replace(/\D/g,""); if(d.length>8 || d==="010") d=d.replace(/^010/,""); d=d.slice(0,8); return d.length>4 ? `${d.slice(0,4)}-${d.slice(4)}` : d; };
 const eMult = ()=> (RULES && RULES.promo && +RULES.promo.multiplier) || 1;
-const eRate = m => +((m==="cash" ? RULES.cash_rate : m==="takeout" ? (RULES.takeout_rate ?? 3) : RULES.card_rate) * eMult()).toFixed(1);
+const eRate = m => +((m==="takeout" ? (RULES.takeout_rate ?? 3) : RULES.card_rate) * eMult()).toFixed(1);
 async function loadEarn(){
   const r = await rpc("point_rules");
   if(r && r.card_rate!=null) RULES = r; else if(!RULES) toast(ERR[r && r.error] || "오류");
@@ -522,7 +522,7 @@ function renderEarn(){
   $("eGo").disabled = eBusy || !(RULES && eMethod && n>=100 && n<=max && digitsOf("ePhone").length===8);
   $("ePrev").innerHTML = !RULES ? "적립률을 불러오는 중이에요"
     : n>max ? `1회 최대 ${won(max)}원까지`
-    : !eMethod || !n ? "결제수단과 금액을 넣어주세요"
+    : !eMethod || !n ? "홀/포장과 금액을 넣어주세요"
     : n<100 ? "100원부터 적립돼요"
     : `${eMult()>1?`🔥 ${eMult()}배 · `:""}${eRate(eMethod)}% → <b>${won(Math.floor(n*eRate(eMethod)/100))}P</b> 적립 예정`;
 }
@@ -673,7 +673,7 @@ $("pAdd").onclick = async ()=>{
 let RULES = null;
 async function loadSet(){
   if(!RULES){ const r = await rpc("point_rules"); if(r && r.card_rate!=null) RULES = r; }
-  if(RULES) $("ruleCard").innerHTML = `현재 적립률<br><b style="color:var(--ink); font-size:17px">카드 ${RULES.card_rate}% · 현금 ${RULES.cash_rate}% · 포장 ${RULES.takeout_rate ?? 3}%</b><br>
+  if(RULES) $("ruleCard").innerHTML = `현재 적립률<br><b style="color:var(--ink); font-size:17px">홀 ${RULES.card_rate}% · 포장 ${RULES.takeout_rate ?? 3}%</b><br>
     ${won(RULES.min_use)}P부터 1,000P 단위 사용 · 1회 최대 ${won(RULES.max_amount)}원`;
 }
 $("mPin").onclick = async ()=>{
